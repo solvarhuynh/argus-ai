@@ -1,4 +1,4 @@
-![SurfaceTrace AI](docs/assets/surfacetrace-banner.svg)
+![SurfaceTrace AI](docs/assets/argus-eye.gif)
 
 <p align="center">
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat&amp;logo=python&amp;logoColor=white&amp;labelColor=555555" alt="Python 3.11+" height="20"></a>
