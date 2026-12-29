@@ -2,8 +2,8 @@
 
 | | mảng chính | người phụ trách |
 |---|---|---|
-| **Thành viên A** | thị giác máy tính, luồng thời gian thực, cảnh báo Telegram | _điền tên_ |
-| **Thành viên B** | tra cứu tài liệu, fine-tune LLM, chatbot, giao diện | _điền tên_ |
+| **Thành viên A** | thị giác máy tính, luồng thời gian thực, cảnh báo Telegram | Lê Minh Hoàng |
+| **Thành viên B** | tra cứu tài liệu, fine-tune LLM, chatbot, giao diện | Huỳnh Trung Nghĩa |
 
 Hai mảng chạy song song và gặp nhau ở `InspectionResult` (xem [`architecture.md`](architecture.md)).
 Người không phụ trách sẽ review, để cả hai nắm được toàn bộ hệ thống.
