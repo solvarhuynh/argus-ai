@@ -1,4 +1,4 @@
-"""Industrial visual inspection — KolektorSDD2 data layer (Milestone 1)."""
+"""Industrial visual inspection: data layer, vision models and evaluation."""
 
 __version__ = "0.1.0"
 

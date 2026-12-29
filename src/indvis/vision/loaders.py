@@ -1,157 +1,21 @@
-"""Classification dataset built from the audited M1 manifest and split id-lists.
-
-Preprocessing decision (documented in ``docs/experiment-plan.md``):
-
-* Images are portrait panels of varying size (median 229 x 637 px, i.e. width x
-  height). Squashing them to a square distorts exactly the geometry that defines
-  a scratch, so every image is **resized with the aspect ratio preserved and then
-  padded** onto a fixed canvas.
-* Padding uses the image's own median colour instead of black: a black border is
-  an artificial high-contrast edge that the network could latch onto.
-* Normalisation uses ImageNet statistics for both model families so the choice of
-  model does not change the input distribution.
-* Augmentation is applied to training samples only. No random crop (defects are
-  small and could be cropped away), no vertical flip (defect orientation is
-  physically meaningful).
-"""
+"""Classification dataset and train/val loaders built from the audited manifest."""
 
 from __future__ import annotations
 
-import json
-from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 import torch
-from PIL import Image, ImageOps
+from PIL import Image
 from torch.utils.data import DataLoader, Dataset
-from torchvision import transforms as T
 
-IMAGENET_MEAN = (0.485, 0.456, 0.406)
-IMAGENET_STD = (0.229, 0.224, 0.225)
+from ..common import portable_path
+from ..data.manifest import ManifestRecord, load_manifest, load_split_ids
+from .transforms import build_transform
 
-# Only train/val are loadable at this milestone: the official test split must not
-# be touched until the final evaluation.
+# Only train/val are loadable here: the official test split must not be touched
+# until the final evaluation.
 ALLOWED_SPLITS = ("train", "val")
-
-
-@dataclass(frozen=True)
-class ManifestRecord:
-    sample_id: str
-    split: str
-    image_path: str
-    width: int
-    height: int
-    label: int
-
-    @classmethod
-    def from_dict(cls, row: dict) -> "ManifestRecord":
-        try:
-            sample_id = str(row["sample_id"])
-            split = str(row["split"])
-            image_path = str(row["image_path"])
-            width = int(row["width"])
-            height = int(row["height"])
-            label = int(row["label"])
-        except KeyError as exc:  # pragma: no cover - defensive
-            raise ValueError(f"manifest row is missing field {exc.args[0]!r}: {row!r}") from exc
-        if label not in (0, 1):
-            raise ValueError(f"manifest label must be 0 or 1 for sample {sample_id}, got {label}")
-        return cls(sample_id, split, image_path, width, height, label)
-
-
-def load_manifest(path: str | Path) -> dict[str, ManifestRecord]:
-    """Read ``dataset_manifest.jsonl`` written by the M1 audit."""
-    path = Path(path)
-    if not path.is_file():
-        raise FileNotFoundError(
-            f"manifest not found: {path}. Run `python scripts/audit_dataset.py` (M1) first."
-        )
-    records: dict[str, ManifestRecord] = {}
-    with open(path, encoding="utf-8") as handle:
-        for line_number, line in enumerate(handle, start=1):
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                record = ManifestRecord.from_dict(json.loads(line))
-            except json.JSONDecodeError as exc:
-                raise ValueError(f"{path}:{line_number} is not valid JSON") from exc
-            if record.sample_id in records:
-                raise ValueError(f"duplicate sample_id {record.sample_id!r} in {path}")
-            records[record.sample_id] = record
-    if not records:
-        raise ValueError(f"manifest is empty: {path}")
-    return records
-
-
-def load_split_ids(split_dir: str | Path, subset: str) -> list[str]:
-    """Read one ``<subset>.txt`` id list produced by the M1 split builder."""
-    if subset not in (*ALLOWED_SPLITS, "test"):
-        raise ValueError(f"unknown subset {subset!r}")
-    path = Path(split_dir) / f"{subset}.txt"
-    if not path.is_file():
-        raise FileNotFoundError(f"split manifest not found: {path}. Run `python scripts/audit_dataset.py` (M1).")
-    return [line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-
-
-class ResizePad:
-    """Aspect-ratio-preserving resize followed by padding to a fixed canvas."""
-
-    def __init__(self, canvas: tuple[int, int]) -> None:
-        height, width = canvas
-        if height <= 0 or width <= 0:
-            raise ValueError(f"canvas must be positive, got {canvas}")
-        self.height = int(height)
-        self.width = int(width)
-
-    def __call__(self, image: Image.Image) -> Image.Image:
-        # Median colour of a downscaled copy is cheap and avoids a black border.
-        sample = np.asarray(image.resize((32, 32), Image.BILINEAR))
-        pad_colour = tuple(int(value) for value in np.median(sample.reshape(-1, sample.shape[-1]), axis=0))
-        return ImageOps.pad(image, (self.width, self.height), method=Image.BICUBIC, color=pad_colour)
-
-    def __repr__(self) -> str:  # pragma: no cover - debugging aid
-        return f"ResizePad(canvas=({self.height}, {self.width}))"
-
-
-class RandomRotate:
-    """Small rotation about the centre, filling the corners with the image median colour."""
-
-    def __init__(self, degrees: float) -> None:
-        if degrees < 0:
-            raise ValueError(f"rotation degrees must be >= 0, got {degrees}")
-        self.degrees = float(degrees)
-
-    def __call__(self, image: Image.Image) -> Image.Image:
-        if self.degrees == 0:
-            return image
-        sample = np.asarray(image.resize((16, 16), Image.BILINEAR))
-        fill = tuple(int(value) for value in np.median(sample.reshape(-1, sample.shape[-1]), axis=0))
-        angle = float(np.random.uniform(-self.degrees, self.degrees))
-        return image.rotate(angle, resample=Image.BICUBIC, expand=False, fillcolor=fill)
-
-
-def build_transform(
-    canvas: tuple[int, int],
-    train: bool = False,
-    hflip: bool = False,
-    rotation_degrees: float = 0.0,
-    color_jitter: float = 0.0,
-) -> T.Compose:
-    """Training transform when ``train=True``; deterministic preprocessing otherwise."""
-    ops: list = []
-    if train:
-        if hflip:
-            ops.append(T.RandomHorizontalFlip(p=0.5))
-        if rotation_degrees > 0:
-            ops.append(RandomRotate(rotation_degrees))
-        if color_jitter > 0:
-            ops.append(T.ColorJitter(brightness=color_jitter, contrast=color_jitter))
-    ops.append(ResizePad(canvas))
-    ops.append(T.ToTensor())
-    ops.append(T.Normalize(mean=IMAGENET_MEAN, std=IMAGENET_STD))
-    return T.Compose(ops)
 
 
 class ClassificationDataset(Dataset):
@@ -294,7 +158,7 @@ def build_dataloaders(
     train_positives = sum(records[sample_id].label for sample_id in train_ids)
     val_positives = sum(records[sample_id].label for sample_id in val_ids)
     stats: dict[str, object] = {
-        "manifest": str(Path(manifest_path)),
+        "manifest": portable_path(manifest_path),
         "train_samples": len(train_ids),
         "train_positives": int(train_positives),
         "val_samples": len(val_ids),

@@ -11,17 +11,18 @@ One-time setup (from the repository root, with an already-authorised Modal accou
 The raw dataset lives on a persistent volume, so later runs do not re-upload it.
 
     # 1. verify the volume contents (cheap, CPU only)
-    modal run modal_app.py::check_data
+    modal run modal_apps/train_classifier.py::check_data
 
     # 2. smoke run: one epoch on 64+64 samples
-    modal run modal_app.py --config configs/cls_a2_resnet18.yaml --epochs 1 \
+    modal run modal_apps/train_classifier.py --config configs/classification/a2_resnet18.yaml --epochs 1 \
         --limit-train 64 --limit-val 64 --run-name smoke-a2
 
     # 3. full baseline (bounded to one hour by the function timeout)
-    modal run modal_app.py --config configs/cls_a2_resnet18.yaml --run-name a2-resnet18-seed42
+    modal run modal_apps/train_classifier.py --config configs/classification/a2_resnet18.yaml --run-name a2-resnet18-seed42
 
-Checkpoints and curves are written to the ``indvis-runs`` volume; a summary JSON is
-also written to ``reports/experiments/`` on the machine that launches the run.
+Checkpoints and curves are written to the ``indvis-runs`` volume. The full run record
+(metrics, config, fingerprint, git commit, split hashes) is also written to
+``reports/experiments/`` on the machine that launches the run.
 """
 
 from __future__ import annotations
@@ -33,10 +34,9 @@ from pathlib import Path
 
 import modal
 
-REPO_ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(REPO_ROOT / "src"))
-
-from indvis.config import load_config  # noqa: E402
+# Locally this is the repository. In the container the file sits in /root, next to the
+# copied package, and REPO_ROOT is only used by the local entry point.
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 APP_NAME = "indvis-m2"
 DATA_VOLUME = "indvis-data"
@@ -57,7 +57,8 @@ image = (
         "PyYAML>=6.0",
         "matplotlib>=3.8",
     )
-    .add_local_dir("src/indvis", remote_path="/root/indvis")
+    .env({"PYTHONPATH": "/root"})
+    .add_local_dir(REPO_ROOT / "src" / "indvis", remote_path="/root/indvis", ignore=["**/__pycache__"])
 )
 
 data_volume = modal.Volume.from_name(DATA_VOLUME, create_if_missing=True)
@@ -65,7 +66,7 @@ runs_volume = modal.Volume.from_name(RUNS_VOLUME, create_if_missing=True)
 
 
 def _paths():
-    from indvis.train import TrainPaths
+    from indvis.vision.train import TrainPaths
 
     return TrainPaths(
         data_root=Path(DATA_MOUNT) / "KolektorSDD2",
@@ -103,53 +104,64 @@ def check_data() -> dict:
     volumes={DATA_MOUNT: data_volume, RUNS_MOUNT: runs_volume},
     timeout=60 * 60,
     retries=0,
-    env={"PYTHONPATH": "/root"},
 )
-def train_remote(config: dict, run_name: str, limit_train: int = 0, limit_val: int = 0) -> dict:
-    from indvis.train import run_training
+def train_remote(config: dict, run_name: str, provenance: dict, limit_train: int = 0, limit_val: int = 0) -> dict:
+    """Train on the GPU and return the full run record (the content of ``metrics.json``)."""
+    from indvis.vision.train import run_training
 
-    summary = run_training(
-        config,
-        _paths(),
-        device="cuda",
-        run_dir=Path(RUNS_MOUNT) / run_name,
-        limit_train=limit_train or None,
-        limit_val=limit_val or None,
-    )
-    runs_volume.commit()
-    summary["run_dir_remote"] = str(Path(RUNS_MOUNT) / run_name)
-    return summary
+    run_dir = Path(RUNS_MOUNT) / run_name
+    try:
+        run_training(
+            config,
+            _paths(),
+            device="cuda",
+            run_dir=run_dir,
+            limit_train=limit_train or None,
+            limit_val=limit_val or None,
+            provenance=provenance,
+        )
+    finally:
+        runs_volume.commit()  # keep the checkpoint and history of a failed run too
+    return json.loads((run_dir / "metrics.json").read_text(encoding="utf-8"))
 
 
 @app.local_entrypoint()
 def main(
-    config: str = "configs/cls_a2_resnet18.yaml",
+    config: str = "configs/classification/a2_resnet18.yaml",
     run_name: str = "",
     epochs: int = 0,
     limit_train: int = 0,
     limit_val: int = 0,
     override: str = "",
 ) -> None:
+    sys.path.insert(0, str(REPO_ROOT / "src"))
+    from indvis.common import git_provenance
+    from indvis.vision.config import load_config
+
     overrides = [item for item in override.split(";") if item.strip()]
-    cfg = load_config(REPO_ROOT / config, overrides=overrides)
     if epochs:
-        cfg["train"]["epochs"] = epochs
+        overrides.append(f"train.epochs={epochs}")
+    cfg = load_config(REPO_ROOT / config, overrides=overrides)
+    provenance = git_provenance(REPO_ROOT)
+    if provenance["git_dirty"]:
+        print("[modal] WARNING: uncommitted changes; the recorded commit does not fully describe this run")
     name = run_name or f"{cfg['experiment']}-{time.strftime('%Y%m%d-%H%M%S')}"
 
     print(f"[modal] launching {name} on L4: epochs={cfg['train']['epochs']} "
           f"limit_train={limit_train or 'all'} limit_val={limit_val or 'all'}")
-    summary = train_remote.remote(cfg, name, limit_train, limit_val)
+    record = train_remote.remote(cfg, name, provenance, limit_train, limit_val)
+    summary = record["summary"]
 
     out_dir = REPO_ROOT / "reports" / "experiments"
     out_dir.mkdir(parents=True, exist_ok=True)
     summary_path = out_dir / f"{name}.json"
-    summary_path.write_text(json.dumps(summary, indent=2, default=str) + "\n", encoding="utf-8")
+    summary_path.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
     metrics = summary["validation"]
     at = metrics["at_threshold"]
     print("\n=== remote run finished ===")
-    print(f"run dir (volume): {summary.get('run_dir_remote')}")
-    print(f"summary (local) : {summary_path}")
+    print(f"run dir (volume): {summary['run_dir']}")
+    print(f"record (local)  : {summary_path}")
     print(f"val AP={metrics['average_precision']} ROC-AUC={metrics['roc_auc']}")
     print(f"at threshold {at['threshold']:.4f}: precision={at['precision']:.3f} "
           f"recall={at['recall']:.3f} f1={at['f1']:.3f} specificity={at['specificity']:.3f}")

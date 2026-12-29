@@ -27,7 +27,6 @@ import json
 import math
 import platform
 import random
-import subprocess
 import sys
 import time
 from dataclasses import dataclass
@@ -36,10 +35,12 @@ from pathlib import Path
 import numpy as np
 import torch
 from torch import nn
+from torch.utils.data import SequentialSampler
 
-from .classification import build_dataloaders
+from ..common import git_provenance, portable_path
+from ..evaluation.metrics import confusion_at, evaluate_predictions, select_threshold
 from .config import config_fingerprint
-from .evaluation.metrics import confusion_at, evaluate_predictions, select_threshold
+from .loaders import build_dataloaders
 from .models import build_model, count_parameters
 
 
@@ -57,20 +58,6 @@ def set_seed(seed: int) -> None:
     torch.cuda.manual_seed_all(seed)
     torch.backends.cudnn.deterministic = True
     torch.backends.cudnn.benchmark = False
-
-
-def _git_commit() -> str | None:
-    try:
-        result = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            cwd=Path(__file__).resolve().parents[2],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        return result.stdout.strip() or None
-    except Exception:  # git absent or not a repository: metadata is optional
-        return None
 
 
 def _log(message: str) -> None:
@@ -164,7 +151,11 @@ def predict(
     device: torch.device,
     amp: bool,
 ) -> dict[str, object]:
-    """Return scores (sigmoid of logits), targets, sample ids and mean loss."""
+    """Return scores (sigmoid of logits), targets, sample ids and mean loss.
+
+    ``ids`` is ``None`` for a shuffled loader: dataset order would not match the scores.
+    """
+    sequential = isinstance(loader.sampler, SequentialSampler)
     model.eval()
     scores: list[float] = []
     targets: list[float] = []
@@ -185,7 +176,7 @@ def predict(
     return {
         "scores": scores,
         "labels": targets,
-        "ids": list(loader.dataset.ids),
+        "ids": list(loader.dataset.ids) if sequential else None,
         "loss": total_loss / max(1, total_samples),
         "samples": total_samples,
     }
@@ -203,17 +194,17 @@ def threshold_comparison(scores, labels, recall_target: float) -> dict[str, dict
     return comparison
 
 
-def _write_history(history: list[dict], path: Path) -> None:
-    with open(path, "w", encoding="utf-8", newline="") as handle:
-        for row in history:
-            handle.write(json.dumps(row, sort_keys=True) + "\n")
+def _append_history(row: dict, path: Path) -> None:
+    """Write each epoch as it finishes so a timeout does not lose the curve."""
+    with open(path, "a", encoding="utf-8", newline="") as handle:
+        handle.write(json.dumps(row, sort_keys=True) + "\n")
 
 
 def _write_predictions(ids: list[str], labels: list[float], scores: list[float], threshold: float, path: Path) -> None:
     with open(path, "w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle)
         writer.writerow(["sample_id", "label", "score", "predicted"])
-        for sample_id, label, score in zip(ids, labels, scores):
+        for sample_id, label, score in zip(ids, labels, scores, strict=True):
             writer.writerow([sample_id, int(label), f"{score:.6f}", int(score >= threshold)])
 
 
@@ -248,8 +239,14 @@ def run_training(
     run_dir: str | Path | None = None,
     limit_train: int | None = None,
     limit_val: int | None = None,
+    provenance: dict[str, object] | None = None,
 ) -> dict[str, object]:
-    """Train one configuration and write a self-describing run directory."""
+    """Train one configuration and write a self-describing run directory.
+
+    ``provenance`` overrides the local git lookup. Remote launchers need it because
+    the container holds the package but not the repository.
+    """
+    provenance = provenance or git_provenance()
     started = time.perf_counter()
     seed = int(config["seed"])
     set_seed(seed)
@@ -312,10 +309,10 @@ def run_training(
             "data": data_stats,
             "validation": metrics,
             "training": {"epochs": 0, "duration_s": 0.0, "peak_gpu_memory_gb": None},
-            "run_dir": str(run_path),
+            "run_dir": portable_path(run_path),
         }
         _write_run_artifacts(run_path, config, summary, history=[], paths=paths, device=device,
-                             duration=time.perf_counter() - started, peak_gpu_gb=None)
+                             duration=time.perf_counter() - started, peak_gpu_gb=None, provenance=provenance)
         _log_metrics("validation (majority baseline)", metrics)
         return summary
 
@@ -366,6 +363,7 @@ def run_training(
         if not math.isfinite(val_ap):
             raise RuntimeError(f"non-finite validation AP at epoch {epoch}: {val_ap}")
 
+        learning_rate = float(optimizer.param_groups[0]["lr"])  # read before the scheduler moves on
         if scheduler is not None:
             scheduler.step()
 
@@ -376,11 +374,12 @@ def run_training(
             "val_loss": float(val["loss"]),
             "val_average_precision": float(val_ap),
             "val_roc_auc": float(val_metrics["roc_auc"]) if val_metrics["roc_auc"] is not None else None,
-            "lr": float(optimizer.param_groups[0]["lr"]),
+            "lr": learning_rate,
             "epoch_seconds": time.perf_counter() - epoch_started,
             "peak_gpu_memory_gb": memory_gb,
         }
         history.append(row)
+        _append_history(row, run_path / "history.jsonl")
         _log(
             f"[epoch {epoch:02d}] train_loss={row['train_loss']:.4f} val_loss={row['val_loss']:.4f} "
             f"val_AP={row['val_average_precision']:.4f} val_AUC={row['val_roc_auc']:.4f} "
@@ -396,7 +395,7 @@ def run_training(
         else:
             epochs_without_improvement += 1
             if epochs_without_improvement >= patience:
-                _log(f"[early-stop] no improvement in val AP for {patience} epoch(s); stopping at epoch {epoch}")
+                _log(f"[early-stop] no improvement in {checkpoint_metric} for {patience} epoch(s); stopping at epoch {epoch}")
                 break
 
     # ---- final validation metrics from the best checkpoint --------------------
@@ -411,6 +410,7 @@ def run_training(
         val["scores"], val["labels"],
         threshold_policy=config["eval"]["threshold_policy"],
         recall_target=float(config["eval"]["recall_target"]),
+        fixed_threshold=config["eval"].get("threshold"),
         bootstrap_n=int(config["eval"]["bootstrap_n"]),
         seed=seed,
     )
@@ -439,12 +439,11 @@ def run_training(
             "peak_gpu_memory_gb": peak_gpu_gb,
             "parameters": count_parameters(model),
         },
-        "run_dir": str(run_path),
+        "run_dir": portable_path(run_path),
     }
-    _write_history(history, run_path / "history.jsonl")
     _plot_curves(history, run_path / "curves.png")
     _write_run_artifacts(run_path, config, summary, history=history, paths=paths, device=device,
-                         duration=duration, peak_gpu_gb=peak_gpu_gb)
+                         duration=duration, peak_gpu_gb=peak_gpu_gb, provenance=provenance)
     _log_metrics("validation", metrics)
     return summary
 
@@ -458,6 +457,7 @@ def _write_run_artifacts(
     device: str,
     duration: float,
     peak_gpu_gb: float | None,
+    provenance: dict[str, object],
 ) -> None:
     split_meta_path = Path(paths.splits) / "splits.json"
     split_meta = json.loads(split_meta_path.read_text(encoding="utf-8")) if split_meta_path.is_file() else {}
@@ -475,10 +475,10 @@ def _write_run_artifacts(
             "peak_gpu_memory_gb": peak_gpu_gb,
         },
         "source": {
-            "git_commit": _git_commit(),
-            "data_root": str(paths.data_root),
-            "manifest": str(paths.manifest),
-            "splits_dir": str(paths.splits),
+            **provenance,
+            "data_root": portable_path(paths.data_root),
+            "manifest": portable_path(paths.manifest),
+            "splits_dir": portable_path(paths.splits),
             "split_files_sha256": split_meta.get("files_sha256", {}),
             "split_counts": split_meta.get("counts", {}),
             "split_seed": split_meta.get("seed"),
@@ -490,6 +490,6 @@ def _write_run_artifacts(
 
 
 def _log_metrics(title: str, metrics: dict) -> None:
-    from .evaluation.metrics import format_metrics_table
+    from ..evaluation.metrics import format_metrics_table
 
     _log(f"[{title}]\n{format_metrics_table(metrics)}")

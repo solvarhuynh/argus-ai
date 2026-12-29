@@ -33,7 +33,7 @@ def _conv_block(in_channels: int, out_channels: int) -> nn.Sequential:
 
 
 class SmallCNN(nn.Module):
-    """Four-block CNN, ~1.2M parameters, 32x downsampling."""
+    """Four-block CNN, ~1.2M parameters, 16x downsampling (448x160 -> 28x10)."""
 
     def __init__(self, in_channels: int = 3, dropout: float = 0.1) -> None:
         super().__init__()
@@ -72,7 +72,7 @@ def build_model(name: str, pretrained: bool = True, dropout: float = 0.0) -> nn.
     """Instantiate a classifier by name with an actionable error for typos."""
     key = name.lower()
     if key == "small_cnn":
-        return SmallCNN(dropout=dropout if dropout > 0 else 0.1)
+        return SmallCNN(dropout=dropout)
     if key == "resnet18":
         return BinaryResNet18(pretrained=pretrained)
     raise ValueError(f"unknown model {name!r}; supported: {SUPPORTED_MODELS}")

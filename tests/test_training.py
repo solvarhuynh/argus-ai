@@ -8,11 +8,11 @@ import pytest
 import torch
 import yaml
 
-from indvis.classification import build_dataloaders
-from indvis.config import ConfigError, load_config
 from indvis.evaluation.metrics import average_precision
-from indvis.models import build_model
-from indvis.train import TrainPaths, predict, resolve_pos_weight, run_training, train_one_epoch
+from indvis.vision.config import ConfigError, load_config
+from indvis.vision.loaders import build_dataloaders
+from indvis.vision.models import build_model
+from indvis.vision.train import TrainPaths, predict, resolve_pos_weight, run_training, train_one_epoch
 
 
 def make_config(tmp_path, **overrides) -> dict:
@@ -137,3 +137,73 @@ def test_config_validation_rejects_impossible_settings(tmp_path):
         make_config(tmp_path, data={"canvas": [100, 30], "num_workers": 0})
     with pytest.raises(ConfigError, match="epochs"):
         make_config(tmp_path, model={"name": "majority", "pretrained": False}, train={"epochs": 3})
+
+
+def test_small_cnn_downsamples_by_16():
+    features = build_model("small_cnn").features(torch.zeros(1, 3, 448, 160))
+    assert features.shape == (1, 256, 28, 10)
+
+
+def test_dropout_zero_is_respected():
+    layers = [layer for layer in build_model("small_cnn", dropout=0.0).modules() if isinstance(layer, torch.nn.Dropout)]
+    assert [layer.p for layer in layers] == [0.0]
+
+
+def test_fixed_threshold_works_for_a_trained_model(tiny_classification_data, tmp_path):
+    config = make_config(
+        tmp_path,
+        train__epochs=1,
+        eval={"threshold_policy": "fixed", "threshold": 0.3, "bootstrap_n": 0},
+    )
+    summary = run_training(config, _paths(tiny_classification_data), run_dir=tmp_path / "fixed")
+    assert summary["validation"]["at_threshold"]["threshold"] == 0.3
+
+
+def test_predict_reports_ids_only_for_sequential_loaders(tiny_classification_data):
+    train_loader, val_loader, _ = build_dataloaders(
+        root=tiny_classification_data["root"],
+        manifest_path=tiny_classification_data["manifest"],
+        split_dir=tiny_classification_data["splits"],
+        canvas=(96, 32),
+        batch_size=8,
+        num_workers=0,
+        seed=0,
+    )
+    model = build_model("small_cnn")
+    criterion = torch.nn.BCEWithLogitsLoss()
+    device = torch.device("cpu")
+    assert predict(model, val_loader, criterion, device, amp=False)["ids"] == tiny_classification_data["val_ids"]
+    assert predict(model, train_loader, criterion, device, amp=False)["ids"] is None
+
+
+def test_history_survives_an_interrupted_run(tiny_classification_data, tmp_path, monkeypatch):
+    from indvis.vision import train as train_module
+
+    original, calls = train_module.train_one_epoch, []
+
+    def interrupted(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 2:
+            raise RuntimeError("container timed out")
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(train_module, "train_one_epoch", interrupted)
+    with pytest.raises(RuntimeError, match="timed out"):
+        run_training(make_config(tmp_path), _paths(tiny_classification_data), run_dir=tmp_path / "cut")
+    assert len((tmp_path / "cut" / "history.jsonl").read_text(encoding="utf-8").splitlines()) == 1
+
+
+def test_caller_provenance_is_recorded(tiny_classification_data, tmp_path):
+    """A Modal container has no .git, so the launching machine supplies the commit."""
+    config = make_config(tmp_path, train__epochs=1)
+    provenance = {"git_commit": "abc123", "git_dirty": True}
+    run_training(config, _paths(tiny_classification_data), run_dir=tmp_path / "remote", provenance=provenance)
+    source = json.loads((tmp_path / "remote" / "metrics.json").read_text(encoding="utf-8"))["source"]
+    assert source["git_commit"] == "abc123" and source["git_dirty"] is True
+
+
+def test_history_records_the_learning_rate_used_in_each_epoch(tiny_classification_data, tmp_path):
+    run_training(make_config(tmp_path), _paths(tiny_classification_data), run_dir=tmp_path / "lr")
+    rows = [json.loads(line) for line in (tmp_path / "lr" / "history.jsonl").read_text(encoding="utf-8").splitlines()]
+    # cosine over two epochs: full learning rate first, then half of it
+    assert [row["lr"] for row in rows] == pytest.approx([0.003, 0.0015])

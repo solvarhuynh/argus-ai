@@ -1,7 +1,8 @@
 """Experiment configuration: YAML in, validated dict out.
 
 Validation is explicit and fails with the dotted path of the offending key, so a
-typo in ``--set train.lr=...`` cannot silently fall back to a default.
+typo in the YAML file or in ``--set train.lr=...`` cannot silently fall back to a
+default.
 """
 
 from __future__ import annotations
@@ -44,6 +45,10 @@ DEFAULTS: dict = {
 }
 
 
+# Valid keys that have no default because they only apply to some configurations.
+OPTIONAL_KEYS = {"eval.threshold"}
+
+
 class ConfigError(ValueError):
     """Raised when an experiment config is malformed."""
 
@@ -58,6 +63,18 @@ def _merge(base: dict, override: dict) -> dict:
     return result
 
 
+def _unknown_keys(config: dict, schema: dict, prefix: str = "") -> list[str]:
+    unknown = []
+    for key, value in config.items():
+        dotted = f"{prefix}{key}"
+        if key not in schema:
+            if dotted not in OPTIONAL_KEYS:
+                unknown.append(dotted)
+        elif isinstance(schema[key], dict) and isinstance(value, dict):
+            unknown.extend(_unknown_keys(value, schema[key], f"{dotted}."))
+    return unknown
+
+
 def _require(condition: bool, message: str) -> None:
     if not condition:
         raise ConfigError(message)
@@ -67,6 +84,9 @@ def validate(config: dict) -> dict:
     """Check every field the pipeline relies on and return the config unchanged."""
     _require(isinstance(config, dict), "config must be a mapping")
 
+    unknown = _unknown_keys(config, DEFAULTS)
+    _require(not unknown, f"unknown config key(s): {', '.join(unknown)}")
+
     _require(isinstance(config.get("experiment"), str) and config["experiment"], "experiment: non-empty string required")
     _require(isinstance(config.get("seed"), int) and config["seed"] >= 0, "seed: non-negative integer required")
 
@@ -74,6 +94,10 @@ def validate(config: dict) -> dict:
     _require(model.get("name") in ("small_cnn", "resnet18", "majority"), "model.name: one of small_cnn|resnet18|majority")
     _require(isinstance(model.get("pretrained"), bool), "model.pretrained: boolean required")
     _require(0.0 <= float(model.get("dropout", 0.0)) < 1.0, "model.dropout: must be in [0, 1)")
+    _require(
+        model["name"] != "resnet18" or float(model.get("dropout", 0.0)) == 0.0,
+        "model.dropout: resnet18 has no dropout layer; use 0.0",
+    )
 
     data = config.get("data", {})
     canvas = data.get("canvas")
@@ -119,6 +143,15 @@ def validate(config: dict) -> dict:
     _require(0.0 < float(evaluation.get("recall_target", 0.95)) <= 1.0, "eval.recall_target: (0, 1]")
     _require(int(evaluation.get("bootstrap_n", 0)) >= 0, "eval.bootstrap_n: >= 0")
 
+    _require(
+        evaluation.get("checkpoint_metric") in ("average_precision", "val_loss"),
+        "eval.checkpoint_metric: average_precision|val_loss",
+    )
+    _require(
+        evaluation["threshold_policy"] != "fixed" or isinstance(evaluation.get("threshold"), (int, float)),
+        "eval.threshold: number required when eval.threshold_policy is 'fixed'",
+    )
+
     output = config.get("output", {})
     _require(isinstance(output.get("run_dir", "runs"), str), "output.run_dir: string required")
 
@@ -127,10 +160,6 @@ def validate(config: dict) -> dict:
         _require(
             evaluation.get("threshold_policy") == "fixed",
             "eval.threshold_policy: must be 'fixed' for the majority baseline (all-PASS operating point)",
-        )
-        _require(
-            "threshold" in evaluation,
-            "eval.threshold: required for the majority baseline (e.g. 0.5, so every sample is predicted PASS)",
         )
     return config
 
@@ -155,7 +184,7 @@ def load_config(path: str | Path, overrides: list[str] | None = None) -> dict:
             if key not in target or not isinstance(target[key], dict):
                 raise ConfigError(f"override {override!r}: unknown config section {'.'.join(keys[: keys.index(key) + 1])!r}")
             target = target[key]
-        if keys[-1] not in target:
+        if keys[-1] not in target and dotted.strip() not in OPTIONAL_KEYS:
             raise ConfigError(f"override {override!r}: unknown key {dotted.strip()!r}")
         target[keys[-1]] = yaml.safe_load(value)
 

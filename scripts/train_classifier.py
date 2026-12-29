@@ -3,13 +3,13 @@
 Examples (from the repository root):
 
     # A0 majority baseline: no optimisation, the floor of the metric table
-    python scripts/train_classifier.py --config configs/cls_a0_majority.yaml
+    python scripts/train_classifier.py --config configs/classification/a0_majority.yaml
 
     # CPU smoke test on a tiny slice (never a reported experiment)
-    python scripts/train_classifier.py --config configs/cls_a1_smallcnn.yaml \
+    python scripts/train_classifier.py --config configs/classification/a1_smallcnn.yaml \
         --set train.epochs=1 --limit-train 64 --limit-val 64 --device cpu
 
-    # Real run is launched through Modal (see modal_app.py)
+    # Real run is launched through Modal (see modal_apps/train_classifier.py)
 """
 
 from __future__ import annotations
@@ -22,13 +22,14 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from indvis.config import ConfigError, load_config  # noqa: E402
-from indvis.train import TrainPaths, run_training  # noqa: E402
+from indvis.common import resolve_path as resolve  # noqa: E402
+from indvis.vision.config import ConfigError, load_config  # noqa: E402
+from indvis.vision.train import TrainPaths, run_training  # noqa: E402
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--config", required=True, help="experiment YAML (see configs/)")
+    parser.add_argument("--config", required=True, help="experiment YAML (see configs/classification/)")
     parser.add_argument("--set", dest="overrides", action="append", default=[], help="override key.subkey=value (repeatable)")
     parser.add_argument("--device", default="auto", choices=("auto", "cpu", "cuda"))
     parser.add_argument("--data-root", default="data/raw/KolektorSDD2")
@@ -39,11 +40,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--limit-val", type=int, default=None, help="use only the first N validation samples (smoke)")
     parser.add_argument("--print-config", action="store_true", help="print the effective config and exit")
     return parser.parse_args(argv)
-
-
-def resolve(path: str | Path) -> Path:
-    candidate = Path(path)
-    return candidate if candidate.is_absolute() else REPO_ROOT / candidate
 
 
 def resolve_device(requested: str) -> str:

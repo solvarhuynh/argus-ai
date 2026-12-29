@@ -9,14 +9,9 @@ import pytest
 import torch
 from PIL import Image
 
-from indvis.classification import (
-    ClassificationDataset,
-    ResizePad,
-    build_dataloaders,
-    build_transform,
-    load_manifest,
-    load_split_ids,
-)
+from indvis.data.manifest import load_manifest, load_split_ids
+from indvis.vision.loaders import ClassificationDataset, build_dataloaders
+from indvis.vision.transforms import ResizePad, build_transform
 
 CANVAS = (96, 32)
 
