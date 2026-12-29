@@ -6,9 +6,8 @@ from collections import Counter
 
 import pytest
 
-from indvis.dataset import DatasetLayoutError, describe_layout, scan_dataset
-
 from conftest import SYNTHETIC_TRAIN_IDS
+from indvis.data.kolektor import DatasetLayoutError, describe_layout, scan_dataset
 
 
 @pytest.fixture

@@ -18,7 +18,7 @@ import random
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 
-from .dataset import natural_key
+from .kolektor import natural_key
 
 
 def union_find_groups(pairs: Iterable[tuple[str, str]]) -> dict[str, str]:
@@ -115,7 +115,7 @@ def write_split_manifests(
         files_sha256[path.name] = hashlib.sha256(text.encode("utf-8")).hexdigest()
 
     document = {
-        "generated_by": "src/indvis/splits.py",
+        "generated_by": "src/indvis/data/splits.py",
         "counts": {name: len(split_ids[name]) for name in ("train", "val", "test")},
         **dict(metadata),
         "files_sha256": files_sha256,
@@ -123,9 +123,3 @@ def write_split_manifests(
     with open(out_dir / "splits.json", "w", encoding="utf-8", newline="") as handle:
         handle.write(json.dumps(document, indent=2, sort_keys=True) + "\n")
     return document
-
-
-def read_split_manifest(path: str | Path) -> list[str]:
-    """Read a ``*.txt`` split manifest written by :func:`write_split_manifests`."""
-    text = Path(path).read_text(encoding="utf-8")
-    return [line.strip() for line in text.splitlines() if line.strip()]

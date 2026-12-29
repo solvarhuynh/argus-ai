@@ -6,8 +6,8 @@ import json
 
 import pytest
 
-from indvis import audit
-from indvis.dataset import scan_dataset
+from indvis.data import audit
+from indvis.data.kolektor import scan_dataset
 
 
 @pytest.fixture

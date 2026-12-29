@@ -18,9 +18,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from .dataset import DatasetScan, Sample, natural_key
-
-MASK_THRESHOLD = 127
+from ..common import sha256_file
+from .kolektor import DEFAULT_MASK_THRESHOLD, DatasetScan, Sample, natural_key
 
 
 # --------------------------------------------------------------------------- #
@@ -86,6 +85,17 @@ def summarize(scan: DatasetScan) -> dict[str, object]:
         for right in split_names[i + 1 :]:
             overlaps[f"{left}::{right}"] = len(ids_by_split[left] & ids_by_split[right])
     return {"splits": splits, "id_overlaps": overlaps}
+
+
+def expected_mismatches(summary: dict[str, object], expected: dict[str, dict[str, int]]) -> list[str]:
+    """Differences between the official counts and the files on disk."""
+    problems = []
+    for split, reference in expected.items():
+        observed = summary["splits"].get(split, {})
+        for field, value in reference.items():
+            if observed.get(field) != value:
+                problems.append(f"{split}.{field}: official {value}, observed {observed.get(field)}")
+    return problems
 
 
 # --------------------------------------------------------------------------- #
@@ -187,7 +197,7 @@ def near_duplicates(
             similarity = left_matrix @ right_matrix.T
             best = max(best, float(similarity.max()))
             rows, cols = np.where(similarity >= threshold)
-            for row, col in zip(rows, cols):
+            for row, col in zip(rows, cols, strict=True):
                 cross.append((left_ids[row], right_ids[col], float(similarity[row, col])))
     cross.sort(key=lambda pair: -pair[2])
 
@@ -214,7 +224,7 @@ def stray_file_matches(scan: DatasetScan) -> list[dict[str, str]]:
         path = scan.root / anomaly.path
         if not path.is_file():
             continue
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        digest = sha256_file(path)
         if digest in known:
             sample_id, kind = known[digest]
             matches.append({"path": anomaly.path, "duplicate_of": sample_id, "kind": kind})
@@ -279,7 +289,7 @@ def plot_examples(
         with Image.open(root / sample.image_path) as handle:
             image = np.asarray(handle.convert("RGB"))
         with Image.open(root / sample.mask_path) as handle:
-            mask = np.asarray(handle) > MASK_THRESHOLD
+            mask = np.asarray(handle) > DEFAULT_MASK_THRESHOLD
         overlay = image.copy()
         overlay[mask] = (0.45 * overlay[mask] + 0.55 * np.array([255, 40, 40], dtype=np.float32)).astype(np.uint8)
 
@@ -288,7 +298,7 @@ def plot_examples(
             (mask, "ground-truth mask"),
             (overlay, f"overlay — defect px={sample.defect_area_px}"),
         )
-        for axis, (panel, title) in zip(axes[row], panels):
+        for axis, (panel, title) in zip(axes[row], panels, strict=True):
             if panel.ndim == 2:
                 axis.imshow(panel, cmap="gray", vmin=0, vmax=1)
             else:
@@ -322,6 +332,14 @@ def _table(headers: Sequence[str], rows: Sequence[Sequence[object]]) -> str:
     return "\n".join(lines)
 
 
+def _archive_hash(dataset: dict[str, object]) -> str:
+    digest = dataset.get("archive_sha256")
+    if not digest:
+        return "n/a"
+    source = "verified against the local archive" if dataset.get("archive_verified") else "pinned; archive not present locally"
+    return f"`{digest[:16]}…` ({source})"
+
+
 def render_report(context: dict[str, object]) -> str:
     """Render the markdown audit report from a pre-computed context dict."""
     dataset = context["dataset"]
@@ -350,7 +368,7 @@ def render_report(context: dict[str, object]) -> str:
         ("name", dataset["name"]),
         ("root", f"`{dataset['root']}`"),
         ("archive", f"`{dataset['archive']}`" if dataset.get("archive") else "not present"),
-        ("archive sha256", f"`{dataset['archive_sha256'][:16]}…`" if dataset.get("archive_sha256") else "n/a"),
+        ("archive sha256", _archive_hash(dataset)),
         ("license", dataset["license"]),
         ("citation", dataset["citation"]),
     ]
@@ -491,7 +509,13 @@ def render_report(context: dict[str, object]) -> str:
         )
     out.append(
         _table(
-            ["split", "defective masks", "defect area px (min/p25/median/p75/max)", "defect fraction (min/median/max)", "regions median/max"],
+            [
+                "split",
+                "defective masks",
+                "defect area px (min/p25/median/p75/max)",
+                "defect fraction (min/median/max)",
+                "regions median/max",
+            ],
             rows,
         )
     )
@@ -557,12 +581,15 @@ def render_report(context: dict[str, object]) -> str:
     def spanning(groups: list[list[Sample]]) -> int:
         return sum(1 for group in groups if len({member.split for member in group}) > 1)
 
+    def within(groups: list[list[Sample]], split: str) -> int:
+        return sum(1 for group in groups if {member.split for member in group} == {split})
+
     defect_free_total = sum(stats["defect_free"] for stats in splits.values())
     rows = [
         ("exact duplicate image content (any pair)", len(image_groups)),
         ("exact duplicate image content across splits", spanning(image_groups)),
-        ("identical non-empty mask bitmaps within train", sum(1 for group in mask_groups if {m.split for m in group} == {"train"})),
-        ("identical non-empty mask bitmaps within test", sum(1 for group in mask_groups if {m.split for m in group} == {"test"})),
+        ("identical non-empty mask bitmaps within train", within(mask_groups, "train")),
+        ("identical non-empty mask bitmaps within test", within(mask_groups, "test")),
         ("identical non-empty mask bitmaps across splits", spanning(mask_groups)),
         ("defect-free samples carrying an all-zero mask (excluded from duplicate analysis)", defect_free_total),
         (f"near-duplicate image pairs within a split (cosine ≥ {near.threshold})", near.n_within),
@@ -579,7 +606,7 @@ def render_report(context: dict[str, object]) -> str:
             out.append("- " + ", ".join(f"`{member.split}/{member.sample_id}`" for member in group))
         out.append("")
 
-    shared_images = duplicates["image_hash_shared"].get("train::test", 0)
+    shared_images = sum(duplicates["image_hash_shared"].values())
     leakage_signals = near.n_cross > 0 or bool(image_groups) or shared_images > 0 or any(summary["id_overlaps"].values())
     if not leakage_signals:
         out.append(

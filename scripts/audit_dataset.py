@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
-import hashlib
 import json
 import sys
 from collections import Counter
@@ -24,7 +23,10 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from indvis import audit, dataset, splits  # noqa: E402  (after sys.path bootstrap)
+from indvis.common import portable_path, sha256_file  # noqa: E402
+from indvis.common import resolve_path as resolve  # noqa: E402
+from indvis.data import audit, splits  # noqa: E402
+from indvis.data import kolektor as dataset  # noqa: E402  (after sys.path bootstrap)
 
 MISSING_DATA_HELP = """\
 Required inputs
@@ -42,21 +44,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--root", default=None, help="override dataset root from the config")
     parser.add_argument("--show-layout", action="store_true", help="print the discovered layout and exit")
     parser.add_argument("--no-figures", action="store_true", help="skip example visualisations")
-    parser.add_argument("--strict", action="store_true", help="exit non-zero when anomalies are found")
+    parser.add_argument("--strict", action="store_true", help="exit non-zero on anomalies that are not byte-identical copies")
     return parser.parse_args(argv)
-
-
-def resolve(path: str | Path) -> Path:
-    candidate = Path(path)
-    return candidate if candidate.is_absolute() else REPO_ROOT / candidate
-
-
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def split_counts(samples: list[dataset.Sample]) -> dict[str, object]:
@@ -123,7 +112,7 @@ def main(argv: list[str] | None = None) -> int:
     # ------------------------------------------------------------------ split
     train_samples = scan.samples["train"]
     test_samples = scan.samples["test"]
-    groups = splits.union_find_groups(near.within_split_pairs.get("train", []))
+    groups = splits.union_find_groups((left, right) for left, right, _ in near.within_split_pairs.get("train", []))
     fit_ids, val_ids = splits.stratified_group_split(
         train_samples,
         val_fraction=split_cfg.get("validation_fraction", 0.15),
@@ -161,6 +150,8 @@ def main(argv: list[str] | None = None) -> int:
         scan.all_samples(), resolve(audit_cfg.get("manifest", "data/manifests/dataset_manifest.jsonl"))
     )
 
+    manifest["path"] = portable_path(manifest["path"])
+
     figures: dict[str, str] = {}
     if not args.no_figures:
         figures_dir = resolve(audit_cfg.get("figures_dir", "reports/figures"))
@@ -181,15 +172,21 @@ def main(argv: list[str] | None = None) -> int:
     archive = resolve(archive_path) if archive_path else None
     if archive is not None and not archive.is_file():
         archive = None
+    pinned_sha256 = dataset_cfg.get("archive_sha256")
+    archive_sha256 = sha256_file(archive) if archive else pinned_sha256
+    if archive and pinned_sha256 and archive_sha256 != pinned_sha256:
+        print(f"ERROR: archive sha256 {archive_sha256} differs from the pinned {pinned_sha256}", file=sys.stderr)
+        return 5
 
-    generated_at = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    generated_at = dt.datetime.now(dt.UTC).strftime("%Y-%m-%d %H:%M UTC")
     context = {
         "generated_at": generated_at,
         "dataset": {
             "name": dataset_cfg.get("name", "KolektorSDD2"),
-            "root": scan.root.relative_to(REPO_ROOT).as_posix() if scan.root.is_relative_to(REPO_ROOT) else scan.root.as_posix(),
-            "archive": archive.relative_to(REPO_ROOT).as_posix() if archive and archive.is_relative_to(REPO_ROOT) else (archive.as_posix() if archive else None),
-            "archive_sha256": sha256_file(archive) if archive else None,
+            "root": portable_path(scan.root),
+            "archive": portable_path(resolve(archive_path)) if archive_path else None,
+            "archive_sha256": archive_sha256,
+            "archive_verified": archive is not None,
             "root_entries": [
                 {"name": entry.name, "type": "directory" if entry.is_dir() else "file"}
                 for entry in sorted(scan.root.iterdir(), key=lambda p: p.name)
@@ -206,6 +203,7 @@ def main(argv: list[str] | None = None) -> int:
         "near_duplicates": near,
         "splits": split_meta,
         "manifest": manifest,
+        "figures": figures,
     }
 
     report_path = resolve(audit_cfg.get("report", "reports/dataset-audit.md"))
@@ -237,8 +235,8 @@ def main(argv: list[str] | None = None) -> int:
                 "max_cross_similarity": near.max_cross_similarity,
             },
             "files": {
-                "report": report_path.relative_to(REPO_ROOT).as_posix() if report_path.is_relative_to(REPO_ROOT) else report_path.as_posix(),
-                "splits": (resolve(split_cfg.get("output_dir", "data/splits")) / "splits.json").as_posix(),
+                "report": portable_path(report_path),
+                "splits": portable_path(resolve(split_cfg.get("output_dir", "data/splits")) / "splits.json"),
             },
         },
         summary_path,
@@ -260,11 +258,17 @@ def main(argv: list[str] | None = None) -> int:
         + f" (val defective={subset_counts['val']['defective']})"
     )
     print(f"  manifest: {audit_cfg.get('manifest')} ({manifest['n_samples']} samples)")
-    print(f"  report:   {report_path.relative_to(REPO_ROOT).as_posix()}")
+    print(f"  report:   {portable_path(report_path)}")
     print(f"  splits:   {manifest_doc['counts']}")
 
-    if args.strict and scan.anomalies:
-        print("ERROR: --strict set and anomalies were found", file=sys.stderr)
+    mismatches = audit.expected_mismatches(summary, dataset_cfg.get("expected", {}))
+    if mismatches:
+        print("ERROR: counts differ from the official numbers: " + "; ".join(mismatches), file=sys.stderr)
+        return 7
+    proven_copies = {match["path"] for match in stray_matches}
+    unexplained = [anomaly for anomaly in scan.anomalies if anomaly.path not in proven_copies]
+    if args.strict and unexplained:
+        print(f"ERROR: --strict set and {len(unexplained)} unexplained anomalies were found", file=sys.stderr)
         return 1
     return 0
 

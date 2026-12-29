@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from indvis.splits import (
-    read_split_manifest,
+from indvis.data.manifest import load_split_ids
+from indvis.data.splits import (
     stratified_group_split,
     union_find_groups,
     write_split_manifests,
@@ -67,7 +67,7 @@ def test_group_split_keeps_groups_together():
     items = make_items(n_defect_free=40, n_defective=10)
     # pair every sample with its neighbour: a naive random split would separate them
     group_pairs = []
-    for first, second in zip(items[::2], items[1::2]):
+    for first, second in zip(items[::2], items[1::2], strict=True):
         group_pairs.append((first.sample_id, second.sample_id))
     groups = union_find_groups(group_pairs)
 
@@ -94,8 +94,8 @@ def test_manifest_roundtrip(tmp_path: Path):
     document = write_split_manifests(payload, tmp_path, {"seed": 42})
 
     assert document["counts"] == {"train": 2, "val": 1, "test": 1}
-    assert read_split_manifest(tmp_path / "train.txt") == ["10001", "10002"]
-    assert read_split_manifest(tmp_path / "test.txt") == ["20001"]
+    assert load_split_ids(tmp_path, "train") == ["10001", "10002"]
+    assert load_split_ids(tmp_path, "test") == ["20001"]
 
     sidecar = json.loads((tmp_path / "splits.json").read_text(encoding="utf-8"))
     assert sidecar["seed"] == 42

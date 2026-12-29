@@ -1,6 +1,6 @@
 """Extract the official KolektorSDD2 archive into ``data/raw/KolektorSDD2``.
 
-The archive is treated as untrusted input: every member path is resolved and
+The archive is treated as untrusted input: its SHA-256 must match the pinned value, every member path is resolved and
 checked against the destination (zip-slip guard), and an existing non-empty
 destination is refused unless ``--force`` is given. Extraction is a separate
 step from the audit so the audit can be re-run without touching raw data.
@@ -9,11 +9,18 @@ step from the audit so the audit can be re-run without touching raw data.
 from __future__ import annotations
 
 import argparse
+import shutil
 import sys
 import zipfile
 from pathlib import Path
 
+import yaml
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT / "src"))
+
+from indvis.common import resolve_path as resolve  # noqa: E402
+from indvis.common import sha256_file  # noqa: E402
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -21,13 +28,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--zip", default="data/KolektorSDD2.zip", help="path to the official archive")
     parser.add_argument("--dest", default="data/raw/KolektorSDD2", help="extraction directory")
     parser.add_argument("--force", action="store_true", help="extract into a non-empty destination")
-    parser.add_argument("--no-verify", action="store_true", help="skip CRC verification of the archive")
+    parser.add_argument("--sha256", default=None, help="expected archive hash (default: the one pinned in configs/dataset.yaml)")
+    parser.add_argument("--no-verify", action="store_true", help="skip hash and CRC verification of the archive")
     return parser.parse_args(argv)
-
-
-def resolve(path: str) -> Path:
-    candidate = Path(path)
-    return candidate if candidate.is_absolute() else REPO_ROOT / candidate
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -43,6 +46,14 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 2
+
+    if not args.no_verify:
+        config = yaml.safe_load(resolve("configs/dataset.yaml").read_text(encoding="utf-8"))
+        expected = args.sha256 or config["dataset"]["archive_sha256"]
+        actual = sha256_file(archive)
+        if actual != expected:
+            print(f"ERROR: archive sha256 is {actual}, expected {expected}", file=sys.stderr)
+            return 6
 
     with zipfile.ZipFile(archive) as handle:
         if not args.no_verify:
@@ -67,7 +78,7 @@ def main(argv: list[str] | None = None) -> int:
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
             with handle.open(info) as source, open(target, "wb") as sink:
-                sink.write(source.read())
+                shutil.copyfileobj(source, sink)
             files += 1
 
     print(f"extracted {files} files -> {dest}")

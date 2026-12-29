@@ -22,7 +22,6 @@ Design consequences:
 
 from __future__ import annotations
 
-import hashlib
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -31,6 +30,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, UnidentifiedImageError
 from scipy import ndimage as ndi
+
+from ..common import sha256_file
 
 DEFAULT_IMAGE_PATTERN = r"^(?P<sample_id>\d+)\.png$"
 DEFAULT_MASK_PATTERN = r"^(?P<sample_id>\d+)_GT\.png$"
@@ -145,14 +146,6 @@ class DatasetScan:
 def natural_key(value: str) -> tuple[int, str]:
     """Sort ids numerically when they are numeric, lexically otherwise."""
     return (0, value.zfill(20)) if value.isdigit() else (1, value)
-
-
-def sha256_file(path: Path, chunk_size: int = 1 << 20) -> str:
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for chunk in iter(lambda: handle.read(chunk_size), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def discover_split(split_dir: Path, image_re: re.Pattern, mask_re: re.Pattern) -> SplitDiscovery:
