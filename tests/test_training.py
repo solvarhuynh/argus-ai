@@ -12,7 +12,7 @@ from indvis.evaluation.metrics import average_precision
 from indvis.vision.config import ConfigError, load_config
 from indvis.vision.loaders import build_dataloaders
 from indvis.vision.models import build_model
-from indvis.vision.train import TrainPaths, predict, resolve_pos_weight, run_training, train_one_epoch
+from indvis.vision.train import TrainPaths, _write_predictions, predict, resolve_pos_weight, run_training, train_one_epoch
 
 
 def make_config(tmp_path, **overrides) -> dict:
@@ -96,6 +96,14 @@ def test_training_loop_can_overfit_a_tiny_slice(tiny_classification_data):
     accuracy = float((predictions == truth).float().mean())
     assert average_precision(result["scores"], result["labels"]) == pytest.approx(1.0)
     assert accuracy >= 0.9
+
+
+def test_prediction_file_keeps_the_ranking_of_close_scores(tmp_path):
+    # Rounded to 6 decimals these tie, which changed the AP recomputed from a real run (0.905 -> 0.879).
+    path = tmp_path / "predictions.csv"
+    scores = [0.99999991, 0.99999992]
+    _write_predictions(["a", "b"], [0.0, 1.0], scores, 0.5, path)
+    assert [float(line.split(",")[2]) for line in path.read_text(encoding="utf-8").splitlines()[1:]] == scores
 
 
 def test_run_training_writes_reproducible_artifacts(tiny_classification_data, tmp_path):

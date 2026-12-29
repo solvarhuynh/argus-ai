@@ -205,7 +205,7 @@ def _write_predictions(ids: list[str], labels: list[float], scores: list[float],
         writer = csv.writer(handle)
         writer.writerow(["sample_id", "label", "score", "predicted"])
         for sample_id, label, score in zip(ids, labels, scores, strict=True):
-            writer.writerow([sample_id, int(label), f"{score:.6f}", int(score >= threshold)])
+            writer.writerow([sample_id, int(label), score, int(score >= threshold)])
 
 
 def _plot_curves(history: list[dict], path: Path) -> Path | None:
