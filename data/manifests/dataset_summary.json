@@ -16,6 +16,7 @@
   "dataset": {
     "archive": "data/KolektorSDD2.zip",
     "archive_sha256": "edcdb486809b24f1d17b785e30c52fafc5999554dd5fe18ddf77b61ceb6f36a8",
+    "archive_verified": false,
     "citation": "Bo\u017ei\u010d, Tabernik, Sko\u010daj. \"Mixed supervision for surface-defect detection: from weakly to fully supervised learning\". Computers in Industry 131 (2021).",
     "license": "CC BY-NC-SA 4.0 (non-commercial, attribution + share-alike)",
     "name": "KolektorSDD2",
@@ -63,12 +64,12 @@
   },
   "files": {
     "report": "reports/dataset-audit.md",
-    "splits": "D:/3-pp/data/splits/splits.json"
+    "splits": "data/splits/splits.json"
   },
-  "generated_at": "2026-12-16 07:17 UTC",
+  "generated_at": "2026-12-29 13:51 UTC",
   "manifest": {
     "n_samples": 3335,
-    "path": "D:/3-pp/data/manifests/dataset_manifest.jsonl",
+    "path": "data/manifests/dataset_manifest.jsonl",
     "sha256": "94dbe5f7a71633388721cbe4453d827f85d6755e4f173a845322618de4750288"
   },
   "near_duplicates": {

@@ -5,6 +5,8 @@ dataset:
   name: KolektorSDD2
   root: data/raw/KolektorSDD2
   archive: data/KolektorSDD2.zip
+  # Hash of the archive the committed audit was made from.
+  archive_sha256: edcdb486809b24f1d17b785e30c52fafc5999554dd5fe18ddf77b61ceb6f36a8
   splits: [train, test]
   # Naming convention verified on disk before this parser was written.
   image_pattern: '^(?P<sample_id>\d+)\.png$'
