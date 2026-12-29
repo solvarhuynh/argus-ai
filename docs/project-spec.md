@@ -1,6 +1,10 @@
 # Hệ thống kiểm tra hình ảnh công nghiệp — Đặc tả dự án
 
-Phiên bản 1.0 · Milestone 1 · bộ dữ liệu: KolektorSDD2.
+Phiên bản 1.1 · bộ dữ liệu: KolektorSDD2.
+
+Tài liệu này đặc tả phần thị giác máy tính (T1, T2). Hệ thống đầy đủ, gồm cả tra cứu tài liệu và
+LLM, nằm ở [`architecture.md`](architecture.md); việc cần làm nằm ở [`team-plan.md`](team-plan.md); cách chọn model
+nằm ở [`model-selection.md`](model-selection.md); dữ liệu còn thiếu nằm ở [`data-plan.md`](data-plan.md).
 
 ## 1. Bài toán sản phẩm
 
@@ -33,7 +37,7 @@ hành; mask (T2) giải thích lý do bị fail. Cả hai model phải đánh gi
 
 **Không thuộc mục tiêu (hiện tại):** phân loại *loại* lỗi (bộ dữ liệu chỉ có một lớp lỗi),
 đo kích thước lỗi bằng milimét (chưa hiệu chuẩn), hành động điều khiển quá trình, kết hợp nhiều
-camera, và mọi giao diện người dùng ngoài milestone dịch vụ suy luận sau này.
+camera, và mọi giao diện người dùng trước milestone phục vụ (M6).
 
 ## 3. Kiến trúc kỹ thuật
 
@@ -42,7 +46,7 @@ archive thô ──► audit ──► manifest ──► splits ──► datal
    (cục bộ)     (M1)        (M1)        (M1)                        (M2/M3)
 ```
 
-* **Tầng dữ liệu (milestone này).** Discovery dựa trên cấu trúc quan sát được trên đĩa, không
+* **Tầng dữ liệu (M1).** Discovery dựa trên cấu trúc quan sát được trên đĩa, không
   dựa trên giả định: `train/<id>.png` + `train/<id>_GT.png`. Mọi ảnh đều có mask; chi tiết không
   lỗi mang mask toàn số 0, nên nhãn được suy từ nội dung mask. Không sửa gì âm thầm: anomaly
   được báo cáo và loại khỏi manifest.
@@ -53,14 +57,14 @@ archive thô ──► audit ──► manifest ──► splits ──► datal
   theo từng run, notebook không phải nguồn sự thật. Checkpoint và run không bao giờ commit.
 * **Đánh giá.** Validation chọn ngưỡng và siêu tham số; test set chỉ được đánh giá một lần cho
   mỗi họ model, báo cáo val và test đặt cạnh nhau.
-* **Phục vụ (M5).** Xuất model TorchScript/ONNX sau một dịch vụ FastAPI nhỏ với ngân sách độ trễ
+* **Phục vụ (M6).** Xuất model ONNX sau một dịch vụ FastAPI nhỏ với ngân sách độ trễ
   nêu rõ. Chưa bắt đầu, chưa thiết kế chi tiết.
 * **MLOps.** Tái lập được mang bằng artifact, không bằng trí nhớ: file config, hash manifest,
   hash split, git commit, seed và metric trong một bản ghi kết quả cho mỗi run.
 
 ## 4. Phạm vi milestone
 
-**M1 — thiết lập và audit dữ liệu (milestone này).**
+**M1 — thiết lập và audit dữ liệu (đã xong).**
 
 Trong phạm vi: khung repository, đặc tả dự án và kế hoạch thực nghiệm, script kiểm tra/audit dữ
 liệu, manifest đọc được bằng máy, validation split stratified tái lập được chỉ từ training set
@@ -128,6 +132,10 @@ không phải một mục tiêu bị sửa. Mục tiêu chỉ được phép s�
 | M1 | báo cáo audit, manifest, splits, đặc tả, kế hoạch | tái lập bằng một lệnh, test pass |
 | M2 | baseline phân loại và nghiên cứu ngưỡng | bảng kết quả val + test, có CI |
 | M3 | baseline phân vùng lỗi | bảng Dice/IoU, gallery overlay |
-| M4 | tối ưu (export, batching, latency) | độ trễ đo được và chênh lệch accuracy |
-| M5 | dịch vụ suy luận | dịch vụ tái lập được + smoke test |
-| M6 | báo cáo cuối | quyết định, kết quả âm tính, hồi tưởng |
+| M4 | tra cứu tài liệu QC (BM25, dense, hybrid, rerank) | bảng recall@k, MRR, nDCG trên bộ câu hỏi chuẩn |
+| M5 | chatbot tiếng Việt dùng LLM tự fine-tune: trả lời có trích dẫn, gọi tool, viết báo cáo | bảng so sánh model gốc, RAG và bản fine-tune trên cùng bộ kịch bản |
+| M6 | phục vụ theo thời gian thực (mô phỏng): ONNX, hàng đợi, API, cơ sở dữ liệu, giao diện, bot Telegram | chạy trọn trên máy cá nhân, độ trễ đầu cuối đo được, không mất và không ghi trùng ảnh khi worker bị tắt giữa chừng |
+| M7 | giám sát, cảnh báo tỉ lệ lỗi, drift, tải, chi phí | kịch bản drift giả lập bị phát hiện, báo cáo load test |
+| M8 | báo cáo cuối | quyết định, kết quả âm tính, hồi tưởng |
+
+M4–M8 là kế hoạch, chưa có code.

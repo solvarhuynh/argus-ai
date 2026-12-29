@@ -18,7 +18,7 @@ Quy tắc:
 2. Mọi ngưỡng quyết định được chọn trên validation và đóng băng trước khi chạm test.
 3. Validation split được tạo bằng stratification theo nhãn. Kiểm tra ảnh gần trùng
    (32×32 grayscale, cosine ≥ 0,95) **không** tìm thấy nhóm trùng nào, nên grouping hiện là no-op;
-   code vẫn được giữ trong `src/indvis/splits.py` để luận điểm này được kiểm tra lại chứ không
+   code vẫn được giữ trong `src/indvis/data/splits.py` để luận điểm này được kiểm tra lại chứ không
    phải giả định.
 4. Mọi run ghi lại: đường dẫn + hash config, git commit, seed, hash split manifest, thiết bị,
    thời gian chạy.
@@ -48,6 +48,11 @@ của cùng một model.
 | A4 | A2 + trọng số loss | xử lý mất cân bằng | BCE vs BCE(pos_weight) vs focal |
 | A5 | A2/A3 + nghiên cứu ngưỡng | điểm vận hành | quét ngưỡng trên val, F1 và recall@FPR |
 | A6 | ensemble / TTA (tùy chọn) | khoảng cách còn lại có phải do phương sai model? | 3 seed, hflip TTA |
+| A7 | so backbone: ResNet-18, EfficientNetV2-S, DINOv2-S, DINOv3 ConvNeXt-T | backbone mới có đáng đổi lấy độ trễ và ràng buộc giấy phép không? | backbone, đóng băng hoặc fine-tune |
+
+A7 được thêm ngày 2026-12-29, **trước khi** có kết quả GPU nào. Danh sách ứng viên và cách so nằm ở
+[`model-selection.md`](model-selection.md). A7 dùng cấu hình augmentation và loss thắng ở A3, A4. Chỉ ResNet-18 và
+backbone thắng được chấm trên test.
 
 ### Quyết định cố định
 
@@ -111,16 +116,16 @@ mỗi pixel.
 - [ ] metrics JSON do script đánh giá ghi ra, không gõ tay
 - [ ] figure được sinh lại từ prediction đã lưu, không phải từ trạng thái notebook
 
-## 5. Ngân sách thời gian (~40 giờ)
+## 5. Ngân sách thời gian (M1–M3)
 
 | milestone | công việc | giờ |
 |---|---|---|
 | M1 | thiết lập, đặc tả, kế hoạch, audit, splits, tests | 6 |
 | M2 | phân loại: A0–A5, nghiên cứu ngưỡng, viết báo cáo | 9 |
 | M3 | phân vùng: B0–B5, gallery overlay, viết báo cáo | 11 |
-| M4 | tối ưu: export, độ trễ, đánh đổi accuracy/độ trễ | 6 |
-| M5 | dịch vụ suy luận + smoke test | 5 |
-| M6 | báo cáo cuối, kết quả âm tính, hồi tưởng | 3 |
+
+Bảng trên là ngân sách đặt ra lúc đầu cho phần thị giác. M4–M8 được ước lượng theo cỡ S/M/L trong
+[`team-plan.md`](team-plan.md).
 
 Phần đệm cố ý rất mỏng: nếu một milestone vượt thời gian, cắt phạm vi (bớt ablation), không cắt
 chuẩn báo cáo.
@@ -142,13 +147,13 @@ Quyết định: <chấp nhận / loại / xem lại, và vì sao>
 ## 7. Rõ ràng những gì không làm ở M2/M3
 
 * Không test-time training, không pseudo-labelling trên test.
-* Không tìm kiếm kiến trúc ngoài ma trận đã liệt kê (ngân sách thời gian là 40 giờ).
-* Không tuyên bố sẵn sàng triển khai trước M5, và không có con số độ trễ trước khi đo thực tế.
+* Không tìm kiếm kiến trúc ngoài ma trận đã liệt kê (ngân sách thời gian có hạn).
+* Không tuyên bố sẵn sàng triển khai trước M6, và không có con số độ trễ trước khi đo thực tế.
 
 ## 8. Quyết định triển khai M2 (2026-12-16)
 
 Phần này ghi lại các lựa chọn cụ thể đã hiện thực trong code M2 và lý do, để khi đọc kết quả
-có thể truy ngược về quyết định. Mọi thông số đều có trong file `configs/cls_*.yaml`; con số
+có thể truy ngược về quyết định. Mọi thông số đều có trong file `configs/classification/*.yaml`; con số
 dưới đây chỉ để giải thích, không phải nguồn sự thật.
 
 ### 8.1 Tiền xử lý
@@ -218,7 +223,7 @@ Cả hai trả về logit shape `(B,)` (không phải xác suất; sigmoid chỉ
 
 ### 8.5 Thay đổi so với ma trận ban đầu
 
-- Thêm **A1w** (`cls_a1w_smallcnn_weighted.yaml`): đối chứng có trọng số của A1, để tách hiệu
+- Thêm **A1w** (`a1w_smallcnn_weighted.yaml`): đối chứng có trọng số của A1, để tách hiệu
   ứng kiến trúc khỏi hiệu ứng cân bằng lớp.
 - `A3` đưa vào kế hoạch ở M2 dưới dạng "ResNet-18 + augmentation"; chưa có kết quả.
 - Không đổi ID nào khác (A0, A1, A2, A4 giữ nguyên tên).
@@ -226,7 +231,71 @@ Cả hai trả về logit shape `(B,)` (không phải xác suất; sigmoid chỉ
 ### 8.6 Trạng thái (2026-12-16)
 
 - Pipeline huấn luyện/đánh giá đã hiện thực và kiểm chứng trên CPU (unit tests + smoke test).
-- **Chưa chạy thí nghiệm thật nào trên GPU.** Các con số CPU smoke trong `reports/m2-progress.md`
+- **Chưa chạy thí nghiệm thật nào trên GPU.** Các con số CPU smoke trong `docs/milestones/m2-classification.md`
   không phải kết quả thí nghiệm.
 - Dữ liệu thô chưa được đưa lên Modal Volume; cần làm một lần trước khi chạy thí nghiệm đầu tiên.
 - Thí nghiệm đầu tiên đề xuất: **A2 ResNet-18 pretrained**, seed 42, chờ duyệt.
+
+## 9. Task C — tra cứu tài liệu (M4, planned)
+
+Câu hỏi: cách tra cứu nào đưa đúng đoạn tài liệu lên đầu, kể cả khi câu hỏi tiếng Việt còn tài liệu
+tiếng Anh?
+
+| id | cấu hình | mục đích |
+|---|---|---|
+| C0 | BM25 | sàn, không cần model |
+| C1 | dense embedding + FAISS chính xác (`IndexFlatIP`), 5 model trong [`model-selection.md`](model-selection.md) | tìm theo nghĩa có hơn khớp từ không, và model nào hợp? |
+| C2 | C0 + C1 gộp bằng RRF | hai cách có bù cho nhau không? |
+| C3 | C2 + cross-encoder rerank, 3 model | chất lượng tăng bao nhiêu so với độ trễ thêm vào? |
+| C4 | C tốt nhất, đổi cỡ chunk | ablation về chunking |
+
+Quy tắc cố định:
+
+* Bộ câu hỏi viết tay, chia **dev** (để chọn cấu hình) và **test** (chấm một lần). Viết xong và đóng
+  băng trước khi chạy C1.
+* Mỗi câu ghi đoạn tài liệu đúng. Có cả câu không trả lời được từ tài liệu.
+* Metric: recall@5, MRR@10, nDCG@10, độ trễ. Báo riêng câu tiếng Việt và câu tiếng Anh.
+* So sánh trên cùng câu hỏi bằng bootstrap theo cặp; khác biệt có CI chứa 0 thì coi là chưa kết luận.
+
+## 10. Task D — LLM trả lời và viết báo cáo (M5, planned)
+
+| id | cấu hình | mục đích |
+|---|---|---|
+| D0 | LLM không có tài liệu | sàn: model tự nhớ được bao nhiêu? |
+| D1 | RAG với cấu hình C tốt nhất | tài liệu có làm câu trả lời đúng hơn không? |
+| D2 | D1 + yêu cầu trích dẫn và từ chối khi thiếu nguồn | giảm bịa đến đâu, có từ chối nhầm không? |
+| D3 | báo cáo từ `InspectionResult`, output theo JSON schema | số liệu trong báo cáo có khớp đầu vào không? |
+| D4 | cùng prompt và cùng đoạn tài liệu, đổi 4 LLM gốc | chọn model gốc để dùng và fine-tune |
+| D5 | {model gốc, model fine-tune} × {không RAG, có RAG} | fine-tune đóng góp gì, RAG đóng góp gì? |
+| D6 | fine-tune với 25%, 50%, 100% dữ liệu | viết thêm dữ liệu có đáng không? |
+| D7 | D5 + DPO (tùy chọn) | có giảm được lỗi còn lại sau SFT không? |
+| D8 | bản fine-tune: 16-bit, GGUF 8-bit, GGUF 4-bit | nén để chạy trên máy cá nhân làm mất bao nhiêu chất lượng? |
+
+Quy tắc cố định:
+
+* Metric: tỉ lệ câu đúng, tỉ lệ ý được nguồn trích dẫn hỗ trợ, tỉ lệ từ chối đúng và từ chối nhầm,
+  tỉ lệ JSON hợp lệ, độ trễ, số token.
+* Số liệu trong báo cáo D3 được đối chiếu bằng code, không nhờ LLM chấm.
+* Nếu dùng LLM để chấm, phải so với nhãn người trên một phần mẫu và báo độ đồng thuận.
+* D4–D7 đo thêm trên bộ kịch bản chatbot: tỉ lệ chọn đúng tool, đúng tham số, và tỉ lệ câu có số liệu không khớp
+  kết quả của tool.
+* Luôn kiểm tra model fine-tune có kém đi ở câu tiếng Việt thông thường hay không. Kém đi ở đó cũng phải báo cáo.
+* Mục tiêu bằng số của C và D được chốt trong PR **trước** lần chạy dev đầu tiên, theo đúng quy tắc
+  đã dùng cho T1 và T2.
+
+## 11. Task E — hệ thống theo thời gian thực (M6–M7, planned)
+
+| id | kịch bản | đo gì |
+|---|---|---|
+| E0 | một ảnh mỗi lần, không hàng đợi | thời gian xử lý thuần, p50 và p95 |
+| E1 | phát đều, tăng dần tốc độ | tốc độ tối đa trước khi hàng đợi dài mãi |
+| E2 | phát theo Poisson và dồn cục | p95 và p99 độ trễ đầu cuối |
+| E3 | tắt worker giữa chừng rồi bật lại | số ảnh mất, số ảnh ghi trùng (cả hai phải bằng 0) |
+| E4 | ngắt Telegram, tắt LLM, rồi cho LLM trả lời liên tục | đường nhanh có bị ảnh hưởng không, tin có được gửi lại không |
+| E5 | tăng tỉ lệ lỗi hoặc làm tối ảnh từ một thời điểm biết trước | số ảnh tới khi có cảnh báo, số báo động giả |
+
+Quy tắc cố định:
+
+* Ghi rõ máy, số luồng, backend và số ảnh. Bỏ phần khởi động khỏi thống kê.
+* Giới hạn cảnh báo được tính từ một đoạn phát lại bình thường, đóng băng trước khi chạy E5.
+* Tỉ lệ FAIL trong mô phỏng là tỉ lệ của bộ dữ liệu, không phải tỉ lệ lỗi của một nhà máy.
