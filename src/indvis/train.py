@@ -39,7 +39,7 @@ from torch import nn
 
 from .classification import build_dataloaders
 from .config import config_fingerprint
-from .metrics import confusion_at, evaluate_predictions, select_threshold
+from .evaluation.metrics import confusion_at, evaluate_predictions, select_threshold
 from .models import build_model, count_parameters
 
 
@@ -490,6 +490,6 @@ def _write_run_artifacts(
 
 
 def _log_metrics(title: str, metrics: dict) -> None:
-    from .metrics import format_metrics_table
+    from .evaluation.metrics import format_metrics_table
 
     _log(f"[{title}]\n{format_metrics_table(metrics)}")

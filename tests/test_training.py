@@ -10,7 +10,7 @@ import yaml
 
 from indvis.classification import build_dataloaders
 from indvis.config import ConfigError, load_config
-from indvis.metrics import average_precision
+from indvis.evaluation.metrics import average_precision
 from indvis.models import build_model
 from indvis.train import TrainPaths, predict, resolve_pos_weight, run_training, train_one_epoch
 

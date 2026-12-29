@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from indvis.metrics import (
+from indvis.evaluation.metrics import (
     average_precision,
     confusion_at,
     evaluate_predictions,
