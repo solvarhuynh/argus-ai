@@ -1,4 +1,4 @@
-![SurfaceTrace AI](docs/assets/argus-eye.gif)
+![Argus AI](docs/assets/argus-eye.gif)
 
 <p align="center">
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat&amp;logo=python&amp;logoColor=white&amp;labelColor=555555" alt="Python 3.11+" height="20"></a>
@@ -8,7 +8,7 @@
   <a href="https://scipy.org/"><img src="https://img.shields.io/badge/SciPy-1.11%2B-8CAAE6?style=flat&amp;logo=scipy&amp;logoColor=white&amp;labelColor=555555" alt="SciPy 1.11+" height="20"></a>
 </p>
 
-# Industrial Visual Inspection — KolektorSDD2
+# Argus AI — Industrial Visual Inspection
 
 Surface-defect inspection for manufactured metal components: a PASS/FAIL decision plus a
 pixel mask that localizes the defect, with every number traceable to a reproducible command.
@@ -92,7 +92,7 @@ never produces placeholder statistics.
 ## Repository layout
 
 ```text
-ind-visual-inspect/
+argus-ai/
 ├── configs/
 │   ├── dataset.yaml              # Dataset paths, official counts, split parameters
 │   └── classification/           # One YAML per experiment (A0–A4)
@@ -143,6 +143,11 @@ ind-visual-inspect/
 
 See [`docs/experiment-plan.md`](docs/experiment-plan.md) for the experiment matrix and
 [`docs/project-spec.md`](docs/project-spec.md) for objectives, metrics and success criteria.
+
+## Team
+
+* Huỳnh Trung Nghĩa
+* Lê Minh Hoàng
 
 ## License
 

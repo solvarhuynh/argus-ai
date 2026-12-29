@@ -1,4 +1,4 @@
-# Hệ thống kiểm tra hình ảnh công nghiệp — Đặc tả dự án
+# Argus AI: hệ thống kiểm tra hình ảnh công nghiệp — Đặc tả dự án
 
 Phiên bản 1.1 · bộ dữ liệu: KolektorSDD2.
 
