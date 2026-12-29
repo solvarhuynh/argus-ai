@@ -11,6 +11,9 @@ Definitions are stated explicitly because "PR-AUC" is ambiguous:
 * ``roc_auc`` is the Mann-Whitney statistic: the probability that a defective
   sample scores above a defect-free one, with ties counted as half. Computed
   exactly via average ranks.
+* ``recall_at_fpr_1pct`` / ``recall_at_fpr_5pct`` are the best recall reachable while
+  rejecting at most 1% / 5% of the defect-free samples. Models are then compared at the
+  same cost, whatever the scale of their scores.
 
 All thresholds use ``score >= threshold -> positive`` (PASS is the negative
 class, i.e. label 0).
@@ -24,7 +27,8 @@ from collections.abc import Sequence
 import numpy as np
 from scipy.stats import rankdata
 
-METRIC_NAMES = ("average_precision", "roc_auc", "f1", "recall", "specificity")
+FPR_LIMITS = {"recall_at_fpr_1pct": 0.01, "recall_at_fpr_5pct": 0.05}
+METRIC_NAMES = ("average_precision", "roc_auc", "f1", "recall", "specificity", *FPR_LIMITS)
 
 
 def _validate(scores: Sequence[float], labels: Sequence[int]) -> tuple[np.ndarray, np.ndarray]:
@@ -84,6 +88,25 @@ def roc_auc(scores: Sequence[float], labels: Sequence[int]) -> float:
     ranks = rankdata(scores_array, method="average")
     rank_sum_pos = float(ranks[labels_array == 1].sum())
     return (rank_sum_pos - n_pos * (n_pos + 1) / 2.0) / (n_pos * n_neg)
+
+
+def recall_at_fpr(scores: Sequence[float], labels: Sequence[int], max_fpr: float) -> float:
+    """Highest recall over all thresholds whose false positive rate is at most ``max_fpr``."""
+    if not 0.0 <= max_fpr <= 1.0:
+        raise ValueError(f"max_fpr must be in [0, 1], got {max_fpr}")
+    scores_array, labels_array = _validate(scores, labels)
+    positives = scores_array[labels_array == 1]
+    negatives = np.sort(scores_array[labels_array == 0])[::-1]
+    if positives.size == 0 or negatives.size == 0:
+        raise ValueError("recall_at_fpr is undefined when only one class is present")
+
+    # The epsilon keeps exact limits: 0.29 * 100 is 28.999999999999996 in floating point.
+    allowed = math.floor(max_fpr * negatives.size + 1e-9)
+    if allowed >= negatives.size:
+        return 1.0
+    # Accepting the next negative would exceed the limit, so the threshold must lie strictly
+    # above its score. Positives tied with it are lost too: a threshold cannot split ties.
+    return float(np.mean(positives > negatives[allowed]))
 
 
 def confusion_at(scores: Sequence[float], labels: Sequence[int], threshold: float) -> dict[str, float]:
@@ -216,7 +239,9 @@ def bootstrap_ci(
 
     The threshold is not re-selected per resample: the interval describes the
     uncertainty of the metric at the chosen operating point, not of the tuning
-    procedure. Resamples containing a single class are skipped (AP is undefined).
+    procedure. AP, ROC-AUC and recall at fixed FPR do not use that threshold and are
+    recomputed on each resample. Resamples containing a single class are skipped (AP is
+    undefined).
     """
     scores_array, labels_array = _validate(scores, labels)
     if n_boot <= 0:
@@ -240,6 +265,8 @@ def bootstrap_ci(
         values["f1"].append(stats["f1"])
         values["recall"].append(stats["recall"])
         values["specificity"].append(stats["specificity"])
+        for name, limit in FPR_LIMITS.items():
+            values[name].append(recall_at_fpr(sample_scores, sample_labels, limit))
 
     intervals: dict[str, list[float]] = {}
     for name, samples in values.items():
@@ -280,6 +307,10 @@ def evaluate_predictions(
         "prevalence": _safe_div(n_pos, scores_array.size),
         "average_precision": average_precision(scores_array, labels_array) if n_pos and n_neg else None,
         "roc_auc": roc_auc(scores_array, labels_array) if n_pos and n_neg else None,
+        **{
+            name: recall_at_fpr(scores_array, labels_array, limit) if n_pos and n_neg else None
+            for name, limit in FPR_LIMITS.items()
+        },
         "threshold_selection": selection,
         "at_threshold": at_threshold,
         "bootstrap_ci_95": bootstrap_ci(scores_array, labels_array, threshold, n_boot=bootstrap_n, seed=seed),
@@ -293,6 +324,7 @@ def format_metrics_table(metrics: dict[str, object]) -> str:
     lines = [
         f"n={metrics['n']} positives={metrics['positives']} prevalence={metrics['prevalence']:.3f}",
         f"AP={_fmt(metrics['average_precision'])}  ROC-AUC={_fmt(metrics['roc_auc'])}",
+        "  ".join(f"recall@FPR<={limit:.0%}={_fmt(metrics[name])}" for name, limit in FPR_LIMITS.items()),
         f"threshold[{selection['policy']}]={at['threshold']:.4f}"
         + (f" (recall target {selection['recall_target']}, feasible={selection['feasible']})" if selection.get("recall_target") else ""),
         f"precision={at['precision']:.3f} recall={at['recall']:.3f} f1={at['f1']:.3f} specificity={at['specificity']:.3f}",

@@ -74,7 +74,7 @@ việc kiểm tra ảnh vẫn tiếp tục.
 |---|---|---|
 | Dữ liệu, audit, split | `src/indvis/data/` | xong (M1) |
 | Phân loại | `src/indvis/vision/` | pipeline xong, chưa train GPU (M2) |
-| Metric phân loại | `src/indvis/evaluation/` | xong, còn thiếu recall tại FPR cố định |
+| Metric phân loại | `src/indvis/evaluation/` | xong |
 | Train trên Modal | `modal_apps/train_classifier.py` | đã viết, chưa chạy từ xa |
 | Phân vùng | `src/indvis/vision/` | planned (M3) |
 | Tra cứu tài liệu | `src/indvis/rag/` | planned (M4) |

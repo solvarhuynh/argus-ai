@@ -10,7 +10,7 @@ and a CPU smoke run, both labelled as such._
 |---|---|---|
 | Dataset & preprocessing | `src/indvis/vision/loaders.py`, `transforms.py` | manifest-driven `ClassificationDataset`, aspect-preserving `ResizePad`, train-only augmentation, `build_dataloaders`; test split refused twice (dataset + loader) |
 | Models | `src/indvis/vision/models.py` | `SmallCNN` (~1.17 M params), `BinaryResNet18` (ImageNet init, 1-logit head); `majority` handled in `train.py` |
-| Metrics | `src/indvis/evaluation/metrics.py` | step-interpolated AP, ROC-AUC, confusion, precision/recall/F1/specificity/balanced accuracy/FAR/FRR, threshold policies, percentile bootstrap |
+| Metrics | `src/indvis/evaluation/metrics.py` | step-interpolated AP, ROC-AUC, confusion, precision/recall/F1/specificity/balanced accuracy/FAR/FRR, recall at FPR ≤ 1% / 5%, threshold policies, percentile bootstrap |
 | Config | `src/indvis/vision/config.py` | YAML + `--set key.subkey=value` overrides, validation, config fingerprint (sha256) |
 | Training loop | `src/indvis/vision/train.py` | explicit train/val loops, AMP, grad clip, cosine LR, early stopping and checkpointing on val AP, self-describing run directory |
 | CLIs | `scripts/train_classifier.py`, `scripts/visualize_batch.py` | local CPU/GPU entry point; batch visualisation |
@@ -37,7 +37,7 @@ A `FileExistsError` prevents silently overwriting an existing run directory.
 
 ### 2.1 Unit tests
 
-`python -m pytest` → **80 passed**. The M2 tests cover:
+`python -m pytest` → **86 passed**. The M2 tests cover:
 
 * metric parity with scikit-learn AP and ROC-AUC (including tied scores), known confusion
   matrix, threshold policies, bootstrap determinism, invalid-input errors;

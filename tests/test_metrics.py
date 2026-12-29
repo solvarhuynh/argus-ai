@@ -9,6 +9,8 @@ from indvis.evaluation.metrics import (
     average_precision,
     confusion_at,
     evaluate_predictions,
+    format_metrics_table,
+    recall_at_fpr,
     roc_auc,
     select_threshold,
 )
@@ -63,6 +65,62 @@ def test_average_precision_and_auc_match_sklearn():
         )
 
 
+def test_recall_at_fpr_on_hand_computed_example():
+    # 3 defective, 5 defect-free. One false reject is 1/5 = 20% FPR.
+    scores = [0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2]
+    labels = [1, 0, 1, 0, 0, 1, 0, 0]
+    assert recall_at_fpr(scores, labels, 0.0) == pytest.approx(1 / 3)  # threshold 0.9
+    assert recall_at_fpr(scores, labels, 0.19) == pytest.approx(1 / 3)  # 0.95 of a sample rounds down to none
+    assert recall_at_fpr(scores, labels, 0.2) == pytest.approx(2 / 3)  # threshold 0.7
+    assert recall_at_fpr(scores, labels, 0.6) == pytest.approx(1.0)  # threshold 0.4
+    assert recall_at_fpr(scores, labels, 1.0) == pytest.approx(1.0)
+
+
+def test_recall_at_fpr_never_splits_tied_scores():
+    # Both defective samples tie with a defect-free one: catching them costs 1/2 FPR.
+    scores = [0.8, 0.8, 0.8, 0.1]
+    labels = [1, 1, 0, 0]
+    assert recall_at_fpr(scores, labels, 0.49) == 0.0
+    assert recall_at_fpr(scores, labels, 0.5) == 1.0
+
+
+def test_recall_at_fpr_allows_the_exact_limit_despite_float_rounding():
+    # 0.29 * 100 is 28.999999999999996 in floating point, but 29 false rejects are allowed.
+    scores = [1.0] * 29 + [0.5] + [0.0] * 71
+    labels = [0] * 29 + [1] + [0] * 71
+    assert recall_at_fpr(scores, labels, 0.29) == 1.0
+    assert recall_at_fpr(scores, labels, 0.28) == 0.0
+
+
+def test_recall_at_fpr_matches_sklearn_roc_curve():
+    sklearn_metrics = pytest.importorskip("sklearn.metrics")
+    rng = np.random.default_rng(0)
+    for _ in range(20):
+        labels = np.r_[1, 0, rng.integers(0, 2, 118)]
+        scores = np.round(rng.random(120) + 0.3 * labels, 2)  # rounding creates ties
+        fpr, tpr, _thresholds = sklearn_metrics.roc_curve(labels, scores, drop_intermediate=False)
+        for limit in (0.0, 0.01, 0.05, 0.2, 1.0):
+            assert recall_at_fpr(scores, labels, limit) == pytest.approx(tpr[fpr <= limit + 1e-12].max(), abs=1e-12)
+
+
+def test_evaluation_reports_recall_at_fixed_fpr_with_intervals():
+    rng = np.random.default_rng(2)
+    labels = np.r_[np.ones(20, dtype=int), np.zeros(180, dtype=int)]
+    scores = rng.random(200) + 0.5 * labels
+    metrics = evaluate_predictions(scores, labels, bootstrap_n=100)
+    for name, limit in (("recall_at_fpr_1pct", 0.01), ("recall_at_fpr_5pct", 0.05)):
+        assert metrics[name] == recall_at_fpr(scores, labels, limit)
+        low, high = metrics["bootstrap_ci_95"][name]
+        assert 0.0 <= low <= high <= 1.0
+    assert f"recall@FPR<=5%={metrics['recall_at_fpr_5pct']:.3f}" in format_metrics_table(metrics)
+
+
+def test_recall_at_fixed_fpr_is_missing_when_only_one_class_is_present():
+    metrics = evaluate_predictions([0.1, 0.2], [0, 0], bootstrap_n=0)
+    assert metrics["recall_at_fpr_1pct"] is None
+    assert "recall@FPR<=1%=n/a" in format_metrics_table(metrics)
+
+
 def test_max_f1_threshold_sits_between_classes():
     scores = [0.9, 0.8, 0.7, 0.1]
     labels = [1, 1, 0, 0]
@@ -106,5 +164,9 @@ def test_invalid_inputs_are_rejected_with_clear_errors():
         average_precision([0.1, 0.9], [0, 2])
     with pytest.raises(ValueError, match="only one class"):
         roc_auc([0.1, 0.2], [1, 1])
+    with pytest.raises(ValueError, match="only one class"):
+        recall_at_fpr([0.1, 0.2], [1, 1], 0.05)
+    with pytest.raises(ValueError, match="max_fpr must be in"):
+        recall_at_fpr([0.1, 0.9], [0, 1], 5)  # 5% must be written 0.05
     with pytest.raises(ValueError, match="unknown threshold policy"):
         select_threshold([0.1, 0.9], [0, 1], policy="nope")

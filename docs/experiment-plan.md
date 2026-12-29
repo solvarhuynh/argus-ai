@@ -210,6 +210,10 @@ Cả hai trả về logit shape `(B,)` (không phải xác suất; sigmoid chỉ
   đường precision–recall (trapezoidal PR-AUC cho số khác, thường cao hơn khi PR không đơn điệu).
   Có test đối chiếu với scikit-learn (kể cả khi score bị trùng).
 - **ROC-AUC** định nghĩa Mann–Whitney (xác suất score lỗi > score bình thường + 0.5 khi bằng).
+- **Recall tại FPR ≤ 1% / 5%** (`recall_at_fpr_1pct`, `recall_at_fpr_5pct`): recall cao nhất trong các ngưỡng loại nhầm
+  không quá 1% / 5% mẫu tốt. Validation có 313 mẫu tốt, nên giới hạn là 3 và 15 mẫu. Các mẫu trùng score luôn vào hoặc ra
+  cùng nhau. Ngưỡng được tìm trên chính tập đang chấm, nên đây là số đo khả năng xếp hạng như ROC-AUC, không phải kết quả
+  tại ngưỡng đã đóng băng.
 - **Tại ngưỡng**: precision, recall, F1, specificity, balanced accuracy, confusion `tp/fp/tn/fn`,
   **false accept rate** = `fn/(tp+fn)` (mẫu lỗi bị nhận nhầm là PASS — tốn kém nhất trong sản
   xuất), **false reject rate** = `fp/(tn+fp)` (mẫu tốt bị loại).
