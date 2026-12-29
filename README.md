@@ -13,6 +13,14 @@
 Surface-defect inspection for manufactured metal components: a PASS/FAIL decision plus a
 pixel mask that localizes the defect, with every number traceable to a reproducible command.
 
+The project is growing into a complete inspection assistant: a simulated camera stream feeds the vision
+models, which decide; a Telegram bot alerts the inspector; and a Vietnamese chatbot, built on a fine-tuned
+and self-hosted open-weight LLM, answers questions with citations and drafts reports. Training runs on
+Modal GPUs; everything else is designed to run on a single local machine.
+Only the data layer and the classification pipeline exist today; see
+[`docs/architecture.md`](docs/architecture.md) for the target system and
+[`docs/team-plan.md`](docs/team-plan.md) for the remaining work.
+
 ## Surface Defect Inspection Workflow
 
 ![Original image → ground truth mask → defect overlay](docs/assets/inspection_workflow.svg)
@@ -31,11 +39,11 @@ Rebuild the figure with `python scripts/visualize_workflow.py`.
 | Samples | 3,335 (2,331 train / 1,004 test), 356 defective |
 | Audit findings | 0 corrupt files, 2 accidental duplicate files, no train/test leakage detected |
 | Splits | fit 1,981 / val 350 / test 1,004 (validation carved from train only) |
-| Unit tests | 50 passing (25 audit + 25 classification), synthetic fixtures only |
+| Tests | 80 passing, synthetic fixtures only |
 | Classification | M2 pipeline + configs A0–A4 ready; only the A0 majority floor has been computed |
 
 Read [`reports/dataset-audit.md`](reports/dataset-audit.md) for the measured numbers and
-[`reports/m2-progress.md`](reports/m2-progress.md) for the M2 status, proposed first GPU run and
+[`docs/milestones/m2-classification.md`](docs/milestones/m2-classification.md) for the M2 status, proposed first GPU run and
 estimated runtime.
 
 ## Dataset
@@ -72,10 +80,10 @@ python scripts/audit_dataset.py
 # 4. Tests (synthetic data only — they never touch data/raw)
 python -m pytest
 
-# 5. M2 classification (CPU; GPU runs go through modal_app.py — see reports/m2-progress.md)
-python scripts/train_classifier.py --config configs/cls_a0_majority.yaml --run-dir runs/A0-majority-baseline
-python scripts/train_classifier.py --config configs/cls_a2_resnet18.yaml --print-config
-python scripts/visualize_batch.py --config configs/cls_a2_resnet18.yaml
+# 5. M2 classification (CPU; GPU runs go through modal_apps/train_classifier.py — see docs/milestones/m2-classification.md)
+python scripts/train_classifier.py --config configs/classification/a0_majority.yaml --run-dir runs/A0-majority-baseline
+python scripts/train_classifier.py --config configs/classification/a2_resnet18.yaml --print-config
+python scripts/visualize_batch.py --config configs/classification/a2_resnet18.yaml
 ```
 
 If the dataset is missing, `audit_dataset.py` stops and prints exactly which file is required; it
@@ -85,43 +93,31 @@ never produces placeholder statistics.
 
 ```text
 ind-visual-inspect/
-├── README.md
-├── LICENSE
-├── pyproject.toml
-├── modal_app.py                  # Modal GPU training integration
 ├── configs/
-│   ├── dataset.yaml              # Dataset paths, counts and split parameters
-│   └── cls_*.yaml                # Classification experiments (A0–A4)
-├── src/
-│   └── indvis/
-│       ├── __init__.py
-│       ├── dataset.py            # Image/mask pairing and validation
-│       ├── splits.py             # Stratified, group-aware splits
-│       ├── audit.py              # Statistics, duplicates and leakage checks
-│       ├── classification.py     # Preprocessing and train/val dataloaders
-│       ├── models.py             # SmallCNN and binary ResNet-18
-│       ├── metrics.py            # Metrics, thresholds and bootstrap
-│       ├── train.py              # Training loop and run artifacts
-│       └── config.py             # Configuration validation and fingerprint
+│   ├── dataset.yaml              # Dataset paths, official counts, split parameters
+│   └── classification/           # One YAML per experiment (A0–A4)
+├── src/indvis/
+│   ├── common.py                 # Paths, hashing, git provenance
+│   ├── data/                     # Discovery, audit, manifest, splits
+│   ├── vision/                   # Preprocessing, loaders, models, training, config
+│   └── evaluation/               # Metrics, thresholds, bootstrap
+├── modal_apps/
+│   └── train_classifier.py       # GPU training on Modal
+├── scripts/                      # Command-line entry points
+├── tests/                        # Unit and script tests on synthetic data
 ├── data/
 │   ├── raw/                      # Local dataset; gitignored
 │   ├── manifests/                # Audited samples and summary
-│   └── splits/                   # Train/val/test IDs and split metadata
+│   └── splits/                   # Train/val/test ids and split metadata
 ├── docs/
-│   ├── assets/
-│   ├── project-spec.md
-│   └── experiment-plan.md
-├── reports/
-│   ├── dataset-audit.md
-│   ├── experiments/              # Archived run summaries
-│   └── figures/                  # Audit and preprocessing figures
-├── scripts/
-│   ├── extract_dataset.py
-│   ├── audit_dataset.py
-│   ├── train_classifier.py
-│   ├── visualize_batch.py
-│   └── visualize_workflow.py
-└── tests/                        # Unit tests using synthetic fixtures
+│   ├── architecture.md           # Target system and design decisions
+│   ├── project-spec.md           # Vision objectives, metrics, success criteria
+│   ├── experiment-plan.md        # Frozen evaluation protocol and experiment matrix
+│   ├── model-selection.md        # Candidate models and how they are compared
+│   ├── data-plan.md              # What data exists, what is missing
+│   ├── team-plan.md              # Task breakdown for two people
+│   └── milestones/               # Status notes per milestone
+└── reports/                      # Generated by scripts: audit, run records, figures
 ```
 
 ## Reproducibility contract
@@ -139,9 +135,11 @@ ind-visual-inspect/
 | M1 | setup, spec, dataset audit, splits | done |
 | M2 | binary PASS/FAIL classification baselines | in progress — pipeline done, training awaiting approval |
 | M3 | defect segmentation (localization) | planned |
-| M4 | model optimization / export | planned |
-| M5 | inference service | planned |
-| M6 | final report and retrospective | planned |
+| M4 | document retrieval for QC manuals: BM25, dense, hybrid, reranking | planned |
+| M5 | Vietnamese chatbot on a fine-tuned, self-hosted LLM: citations, tools, reports | planned |
+| M6 | simulated real-time inspection: ONNX, queue, API, database, UI, Telegram bot | planned |
+| M7 | monitoring, fail-rate alarms, drift, load and cost | planned |
+| M8 | final report and retrospective | planned |
 
 See [`docs/experiment-plan.md`](docs/experiment-plan.md) for the experiment matrix and
 [`docs/project-spec.md`](docs/project-spec.md) for objectives, metrics and success criteria.
