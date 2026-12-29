@@ -44,19 +44,19 @@
   },
   "config_fingerprint": "8cabb4ba8436d4c69d1dd07117fd2d4942dbbd6cbfc6e4a8242575970232d914",
   "environment": {
-    "cuda": false,
+    "cuda": true,
     "device": "cpu",
-    "duration_s": 0.949354599999424,
+    "duration_s": 0.43193166199489497,
     "peak_gpu_memory_gb": null,
-    "platform": "Windows-11-10.0.26300-SP0",
-    "python": "3.12.6",
-    "torch": "2.15.0+cpu"
+    "platform": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+    "python": "3.12.15",
+    "torch": "2.5.1+cu124"
   },
   "history": [],
   "source": {
     "data_root": "data/raw/KolektorSDD2",
-    "git_commit": "3baeae4b4624feb2472e9a80737844d30ae6f279",
-    "git_dirty": true,
+    "git_commit": "c3837c1e58864e4ecdd090b5598c4d2cda97b631",
+    "git_dirty": false,
     "manifest": "data/manifests/dataset_manifest.jsonl",
     "split_counts": {
       "test": {
@@ -107,7 +107,7 @@
     },
     "experiment": "A0-majority-baseline",
     "model": "majority",
-    "run_dir": "runs/A0-restructured",
+    "run_dir": "runs/exp-a0-majority-seed42",
     "seed": 42,
     "training": {
       "duration_s": 0.0,
@@ -143,6 +143,14 @@
           0.0,
           0.0
         ],
+        "recall_at_fpr_1pct": [
+          0.0,
+          0.0
+        ],
+        "recall_at_fpr_5pct": [
+          0.0,
+          0.0
+        ],
         "roc_auc": [
           0.5,
           0.5
@@ -156,6 +164,8 @@
       "negatives": 313,
       "positives": 37,
       "prevalence": 0.10571428571428572,
+      "recall_at_fpr_1pct": 0.0,
+      "recall_at_fpr_5pct": 0.0,
       "roc_auc": 0.5,
       "threshold_selection": {
         "feasible": true,

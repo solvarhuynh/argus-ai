@@ -89,3 +89,30 @@ def test_extract_refuses_an_archive_with_the_wrong_hash(tmp_path):
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     assert extract.main([*args, "--sha256", digest]) == 0
     assert (tmp_path / "out" / "train" / "1.png").is_file()
+
+
+def test_compare_runs_averages_seeds_and_skips_uncommitted_code(tmp_path, capsys):
+    def archive(name: str, seed: int, ap: float, dirty: bool = False) -> None:
+        validation = {
+            "average_precision": ap,
+            "roc_auc": 0.9,
+            "recall_at_fpr_1pct": 0.5,
+            "recall_at_fpr_5pct": 0.7,
+            "at_threshold": {"f1": 0.6},
+        }
+        record = {
+            "summary": {"experiment": "A2", "seed": seed, "validation": validation},
+            "source": {"git_dirty": dirty},
+        }
+        (tmp_path / f"{name}.json").write_text(json.dumps(record), encoding="utf-8")
+
+    script = load_script("compare_runs")
+    archive("one", 1, 0.8)
+    archive("two", 2, 0.9)
+    archive("dirty", 3, 0.1, dirty=True)
+    assert "| A2 | 2 | 0.850 ± 0.071 | 0.900 ± 0.000 |" in script.build_table(tmp_path)
+    assert "skipped dirty.json" in capsys.readouterr().err
+
+    archive("again", 2, 0.9)
+    with pytest.raises(ValueError, match="archived twice"):
+        script.build_table(tmp_path)

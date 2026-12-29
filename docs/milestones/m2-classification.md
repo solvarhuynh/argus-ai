@@ -1,7 +1,9 @@
-# M2 — binary defect classification (pipeline ready, no GPU run yet)
+# M2 — binary defect classification (pipeline)
 
-_Written 2026-12-16, paths and fixes updated 2026-12-29. Status: **M2.1–M2.2 implemented and validated on CPU. No GPU experiment has been run.**
-Nothing in this report is a model result; the only numbers computed on real data are the A0 floor
+_Written 2026-12-16, paths and fixes updated 2026-12-29. **Superseded for results:** A0–A4 were trained on 2026-12-30,
+see [`m2-first-runs.md`](m2-first-runs.md). Sections 4 and 6 are the plan as it stood before those runs._
+
+_Nothing in this report is a model result; the only numbers computed on real data are the A0 floor
 and a CPU smoke run, both labelled as such._
 
 ## 1. What was implemented
@@ -37,7 +39,7 @@ A `FileExistsError` prevents silently overwriting an existing run directory.
 
 ### 2.1 Unit tests
 
-`python -m pytest` → **86 passed**. The M2 tests cover:
+`python -m pytest` → **88 passed**. The M2 tests cover:
 
 * metric parity with scikit-learn AP and ROC-AUC (including tied scores), known confusion
   matrix, threshold policies, bootstrap determinism, invalid-input errors;
@@ -86,7 +88,7 @@ training transform, de-normalised for display).
 
 * **Modal code is unverified remotely.** `modal_apps/train_classifier.py` loads locally and was written against the installed `modal 1.7.0`
   API and the current documentation, but no remote function has been executed; the image build
-  and the CUDA path are untested. Expect to fix something on the first remote run.
+  is untested. The CUDA path itself works on a local GPU. Expect to fix something on the first remote run.
 * **Volume state.** `indvis-data` and `indvis-runs` exist and are empty. The raw dataset must be
   uploaded once (see §5). An earlier upload attempt from Git Bash created a mis-named remote
   folder; it was removed. On Windows use PowerShell for `modal volume put`, because Git Bash
@@ -98,9 +100,8 @@ training transform, de-normalised for display).
 * **Local environment differs from the Modal image** (local torch 2.15.0+cpu vs pinned
   torch 2.5.1 / torchvision 0.20.1 in `modal_apps/train_classifier.py`). The code avoids version-specific APIs;
   the smoke run will confirm.
-* **The archived A0 record was regenerated on 2026-12-29** after the repository was restructured.
-  Metrics and config fingerprint are identical to the first run. It is marked `git_dirty: true`
-  because the restructuring was not committed yet.
+* **The archived A0 record was regenerated on 2026-12-30** from committed code, to add recall at
+  fixed FPR. All earlier metrics are unchanged.
 
 ## 4. Proposed first GPU experiment (awaiting approval)
 
@@ -181,4 +182,4 @@ modal run modal_apps/train_classifier.py --config configs/classification/a2_resn
 4. A3 (augmentation) — only if A2 shows overfitting or misses small defects.
 5. Multi-seed repeats of the best two, then a single final evaluation on the test split.
 
-**Awaiting explicit approval before any Modal GPU job or full training run.**
+**Modal jobs still need explicit approval, because they cost money.**

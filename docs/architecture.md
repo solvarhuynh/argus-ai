@@ -73,7 +73,7 @@ việc kiểm tra ảnh vẫn tiếp tục.
 | phần | code | trạng thái |
 |---|---|---|
 | Dữ liệu, audit, split | `src/indvis/data/` | xong (M1) |
-| Phân loại | `src/indvis/vision/` | pipeline xong, chưa train GPU (M2) |
+| Phân loại | `src/indvis/vision/` | đã train A0–A4 với 1 seed, chưa chấm test (M2) |
 | Metric phân loại | `src/indvis/evaluation/` | xong |
 | Train trên Modal | `modal_apps/train_classifier.py` | đã viết, chưa chạy từ xa |
 | Phân vùng | `src/indvis/vision/` | planned (M3) |

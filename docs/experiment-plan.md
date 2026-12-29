@@ -240,6 +240,9 @@ Cả hai trả về logit shape `(B,)` (không phải xác suất; sigmoid chỉ
 - Dữ liệu thô chưa được đưa lên Modal Volume; cần làm một lần trước khi chạy thí nghiệm đầu tiên.
 - Thí nghiệm đầu tiên đề xuất: **A2 ResNet-18 pretrained**, seed 42, chờ duyệt.
 
+**Cập nhật 2026-12-30:** A0–A4 đã chạy với seed 42 trên GPU cá nhân, xem [`m2-first-runs.md`](milestones/m2-first-runs.md).
+Modal vẫn chưa được dùng.
+
 ## 9. Task C — tra cứu tài liệu (M4, planned)
 
 Câu hỏi: cách tra cứu nào đưa đúng đoạn tài liệu lên đầu, kể cả khi câu hỏi tiếng Việt còn tài liệu
