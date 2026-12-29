@@ -1,6 +1,6 @@
-# M2 progress report — binary defect classification (pipeline only)
+# M2 — binary defect classification (pipeline ready, no GPU run yet)
 
-_2026-12-16. Status: **M2.1–M2.2 implemented and validated on CPU. No GPU experiment has been run.**
+_Written 2026-12-16, paths and fixes updated 2026-12-29. Status: **M2.1–M2.2 implemented and validated on CPU. No GPU experiment has been run.**
 Nothing in this report is a model result; the only numbers computed on real data are the A0 floor
 and a CPU smoke run, both labelled as such._
 
@@ -8,19 +8,19 @@ and a CPU smoke run, both labelled as such._
 
 | area | file(s) | notes |
 |---|---|---|
-| Dataset & preprocessing | `src/indvis/classification.py` | manifest-driven `ClassificationDataset`, aspect-preserving `ResizePad`, train-only augmentation, `build_dataloaders`; test split refused twice (dataset + loader) |
-| Models | `src/indvis/models.py` | `SmallCNN` (~1.17 M params), `BinaryResNet18` (ImageNet init, 1-logit head); `majority` handled in `train.py` |
-| Metrics | `src/indvis/metrics.py` | step-interpolated AP, ROC-AUC, confusion, precision/recall/F1/specificity/balanced accuracy/FAR/FRR, threshold policies, percentile bootstrap |
-| Config | `src/indvis/config.py` | YAML + `--set key.subkey=value` overrides, validation, config fingerprint (sha256) |
-| Training loop | `src/indvis/train.py` | explicit train/val loops, AMP, grad clip, cosine LR, early stopping and checkpointing on val AP, self-describing run directory |
+| Dataset & preprocessing | `src/indvis/vision/loaders.py`, `transforms.py` | manifest-driven `ClassificationDataset`, aspect-preserving `ResizePad`, train-only augmentation, `build_dataloaders`; test split refused twice (dataset + loader) |
+| Models | `src/indvis/vision/models.py` | `SmallCNN` (~1.17 M params), `BinaryResNet18` (ImageNet init, 1-logit head); `majority` handled in `train.py` |
+| Metrics | `src/indvis/evaluation/metrics.py` | step-interpolated AP, ROC-AUC, confusion, precision/recall/F1/specificity/balanced accuracy/FAR/FRR, threshold policies, percentile bootstrap |
+| Config | `src/indvis/vision/config.py` | YAML + `--set key.subkey=value` overrides, validation, config fingerprint (sha256) |
+| Training loop | `src/indvis/vision/train.py` | explicit train/val loops, AMP, grad clip, cosine LR, early stopping and checkpointing on val AP, self-describing run directory |
 | CLIs | `scripts/train_classifier.py`, `scripts/visualize_batch.py` | local CPU/GPU entry point; batch visualisation |
-| Modal | `modal_app.py` | L4 function, persistent volumes `indvis-data` / `indvis-runs`, 1 h timeout — **written and inspected, not yet executed remotely** |
-| Configs | `configs/cls_{a0,a1,a1w,a2,a3,a4}_*.yaml` | A0 majority, A1 small CNN, A1w weighted small CNN, A2 ResNet-18 pretrained, A3 A2 + augmentation, A4 A2 + `pos_weight=auto` |
-| Tests | `tests/test_{classification,metrics,training}.py` | 25 new tests, synthetic fixtures only |
+| Modal | `modal_apps/train_classifier.py` | L4 function, persistent volumes `indvis-data` / `indvis-runs`, 1 h timeout — **written and inspected, not yet executed remotely** |
+| Configs | `configs/classification/*.yaml` | A0 majority, A1 small CNN, A1w weighted small CNN, A2 ResNet-18 pretrained, A3 A2 + augmentation, A4 A2 + `pos_weight=auto` |
+| Tests | `tests/test_{classification,metrics,training}.py` | synthetic fixtures only |
 
 ### Run directory produced by every trained model
 
-`best.pt`, `history.jsonl` (per-epoch loss / val AP / val AUC / lr / time / peak GPU memory),
+`best.pt`, `history.jsonl` (written after every epoch: per-epoch loss / val AP / val AUC / lr / time / peak GPU memory),
 `curves.png`, `predictions_val.csv` (id, label, score, predicted), `metrics.json` (summary,
 resolved config, fingerprint, environment, git commit, split file hashes and counts, history).
 A `FileExistsError` prevents silently overwriting an existing run directory.
@@ -37,7 +37,7 @@ A `FileExistsError` prevents silently overwriting an existing run directory.
 
 ### 2.1 Unit tests
 
-`python -m pytest` → **50 passed** (25 from M1 + 25 new), 1 warning. The new tests cover:
+`python -m pytest` → **80 passed**. The M2 tests cover:
 
 * metric parity with scikit-learn AP and ROC-AUC (including tied scores), known confusion
   matrix, threshold policies, bootstrap determinism, invalid-input errors;
@@ -50,7 +50,7 @@ A `FileExistsError` prevents silently overwriting an existing run directory.
 
 ### 2.2 A0 majority baseline on the real validation split
 
-Command: `python scripts/train_classifier.py --config configs/cls_a0_majority.yaml --run-dir runs/A0-majority-baseline`
+Command: `python scripts/train_classifier.py --config configs/classification/a0_majority.yaml --run-dir runs/A0-majority-baseline`
 (archived: `reports/experiments/A0-majority-baseline.json`).
 
 | metric | value |
@@ -67,7 +67,7 @@ This is the floor every model has to beat: 89.4 % accuracy while missing every d
 
 ### 2.3 CPU smoke run (NOT an experimental result)
 
-`python scripts/train_classifier.py --config configs/cls_a1_smallcnn.yaml --set train.epochs=2 --set data.num_workers=0 --set train.batch_size=16 --set eval.bootstrap_n=0 --run-dir runs/smoke-a1-cpu --limit-train 64 --limit-val 64 --device cpu`
+`python scripts/train_classifier.py --config configs/classification/a1_smallcnn.yaml --set train.epochs=2 --set data.num_workers=0 --set train.batch_size=16 --set eval.bootstrap_n=0 --run-dir runs/smoke-a1-cpu --limit-train 64 --limit-val 64 --device cpu`
 
 * 64 train ids (only **3 defective** — they are the lowest numeric ids, not a balanced sample),
   64 val ids (9 defective), 2 epochs, ~9–10 s per epoch on this CPU.
@@ -78,13 +78,13 @@ This is the floor every model has to beat: 89.4 % accuracy while missing every d
 
 ### 2.4 Preprocessing visual check
 
-`python scripts/visualize_batch.py --config configs/cls_a2_resnet18.yaml` →
+`python scripts/visualize_batch.py --config configs/classification/a2_resnet18.yaml` →
 `reports/figures/m2_batch_preprocessing.png` (train split, 4 PASS / 4 DEFECT, after the exact
 training transform, de-normalised for display).
 
 ## 3. Limitations
 
-* **Modal code is unverified.** `modal_app.py` was written against the installed `modal 1.7.0`
+* **Modal code is unverified remotely.** `modal_apps/train_classifier.py` loads locally and was written against the installed `modal 1.7.0`
   API and the current documentation, but no remote function has been executed; the image build
   and the CUDA path are untested. Expect to fix something on the first remote run.
 * **Volume state.** `indvis-data` and `indvis-runs` exist and are empty. The raw dataset must be
@@ -96,10 +96,11 @@ training transform, de-normalised for display).
 * **`recall_target = 0.95` is an illustrative business assumption**, not a confirmed
   requirement.
 * **Local environment differs from the Modal image** (local torch 2.15.0+cpu vs pinned
-  torch 2.5.1 / torchvision 0.20.1 in `modal_app.py`). The code avoids version-specific APIs;
+  torch 2.5.1 / torchvision 0.20.1 in `modal_apps/train_classifier.py`). The code avoids version-specific APIs;
   the smoke run will confirm.
-* **A0 was recomputed with the current code**; the earlier `runs/` directories were deleted and
-  regenerated (they are gitignored and were never reported as results).
+* **The archived A0 record was regenerated on 2026-12-29** after the repository was restructured.
+  Metrics and config fingerprint are identical to the first run. It is marked `git_dirty: true`
+  because the restructuring was not committed yet.
 
 ## 4. Proposed first GPU experiment (awaiting approval)
 
@@ -110,7 +111,7 @@ whether transfer learning already reaches a useful AP before spending runs on sc
 
 | setting | value |
 |---|---|
-| config | `configs/cls_a2_resnet18.yaml` |
+| config | `configs/classification/a2_resnet18.yaml` |
 | model | torchvision ResNet-18, ImageNet-1K V1 weights, `fc` → Linear(512, 1) |
 | input | 448 × 160, ImageNet normalisation, no augmentation, no padding beyond aspect pad |
 | loss | `BCEWithLogitsLoss`, `pos_weight = none` |
@@ -148,9 +149,9 @@ Local CPU (Git Bash / PowerShell):
 
 ```bash
 python -m pytest
-python scripts/train_classifier.py --config configs/cls_a0_majority.yaml --run-dir runs/A0-majority-baseline
-python scripts/train_classifier.py --config configs/cls_a2_resnet18.yaml --print-config
-python scripts/visualize_batch.py --config configs/cls_a2_resnet18.yaml
+python scripts/train_classifier.py --config configs/classification/a0_majority.yaml --run-dir runs/A0-majority-baseline
+python scripts/train_classifier.py --config configs/classification/a2_resnet18.yaml --print-config
+python scripts/visualize_batch.py --config configs/classification/a2_resnet18.yaml
 ```
 
 Modal (PowerShell on Windows; `modal` must already be authenticated):
@@ -162,13 +163,13 @@ modal volume put indvis-data data/manifests /manifests
 modal volume put indvis-data data/splits /splits
 
 # 1. verify volume contents (CPU, cheap)
-modal run modal_app.py::check_data
+modal run modal_apps/train_classifier.py::check_data
 
 # 2. remote smoke run: 1 epoch on 64+64 samples
-modal run modal_app.py --config configs/cls_a2_resnet18.yaml --epochs 1 --limit-train 64 --limit-val 64 --run-name smoke-a2
+modal run modal_apps/train_classifier.py --config configs/classification/a2_resnet18.yaml --epochs 1 --limit-train 64 --limit-val 64 --run-name smoke-a2
 
 # 3. full baseline (proposed; run only after approval)
-modal run modal_app.py --config configs/cls_a2_resnet18.yaml --run-name a2-resnet18-seed42
+modal run modal_apps/train_classifier.py --config configs/classification/a2_resnet18.yaml --run-name a2-resnet18-seed42
 ```
 
 ## 6. Next experiments (after the A2 result is reviewed)
