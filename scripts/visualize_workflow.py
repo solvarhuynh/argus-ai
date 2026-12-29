@@ -34,7 +34,7 @@ def main() -> None:
     if SAMPLE_ID not in fit_ids or row["split"] != "train":
         raise ValueError("The illustrated sample must belong to the fit split")
     paths = [ROOT / "data/raw/KolektorSDD2" / row[key] for key in ("image_path", "mask_path")]
-    for path, key in zip(paths, ("image_sha256", "mask_sha256")):
+    for path, key in zip(paths, ("image_sha256", "mask_sha256"), strict=True):
         if hashlib.sha256(path.read_bytes()).hexdigest() != row[key]:
             raise ValueError(f"Audited bytes changed: {path}")
     with Image.open(paths[0]) as source:
@@ -50,7 +50,7 @@ def main() -> None:
     pictures = [original, Image.fromarray(mask.astype(np.uint8) * 255).convert("RGB"), Image.fromarray(overlay)]
     labels = ["Original", "Ground Truth Mask", "Defect Overlay"]
     elements = []
-    for center, label, picture in zip((185, 550, 915), labels, pictures):
+    for center, label, picture in zip((185, 550, 915), labels, pictures, strict=True):
         elements.append(f'<text x="{center}" y="66" text-anchor="middle" font-size="25" font-weight="600">{label}</text>')
         elements.append(f'<image x="{center - 105}" y="100" width="210" height="545" preserveAspectRatio="xMidYMid meet" href="{embedded_png(picture)}"/>')
     for start, end in ((320, 405), (685, 770)):

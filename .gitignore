@@ -27,6 +27,7 @@ outputs/
 
 # Local environment / editors
 .env
+.modal-profile
 .vscode/
 .idea/
 .DS_Store
