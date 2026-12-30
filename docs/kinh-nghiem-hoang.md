@@ -3,7 +3,7 @@
 Hoàng ghi, Nghĩa học ké. Kế hoạch chính thức nằm ở [team-plan.md](team-plan.md). File này để hiểu **vì sao** làm vậy,
 đã vấp ở đâu, và ôn phỏng vấn.
 
-**Cách dùng:** trước khi làm task thì đọc mục 3 của task đó. Làm xong thì ghi một mục vào phần 5 và thử trả lời phần 6
+**Cách dùng:** trước khi làm task thì đọc mục 3 của task đó. Làm xong thì ghi một bài vào phần 5 theo `AGENTS.md` mục D và thử trả lời phần 6
 mà không nhìn đáp án.
 
 ## Đang ở đâu (30/12/2026)
@@ -49,50 +49,143 @@ mà không nhìn đáp án.
 
 Nên đọc theo đúng thứ tự trên.
 
-## 2. Sáu ý phải nắm chắc
+## 2. Bảy ý phải nắm chắc
 
-### 2.1 Accuracy đánh lừa mình
-Mốc sàn A0 luôn đoán PASS. Trên val nó đúng 313/350 = **89,4%**, nhưng bỏ sót cả 37 ảnh lỗi. Khi một lớp quá ít, phải nhìn
-recall, precision và AP.
+Mỗi ý trả lời một câu hỏi. Đọc phần "Trả lời ngắn", rồi tự làm ví dụ trước khi đọc tiếp.
 
-### 2.2 Hai kiểu sai có giá khác nhau
-- **False negative:** hàng lỗi được cho qua. Thường đắt hơn vì tới tay khách.
-- **False positive:** hàng tốt bị loại. Tốn công kiểm tra lại.
+### 2.1 Vì sao accuracy cao mà model vẫn vô dụng?
 
-Hạ ngưỡng thì bắt được nhiều lỗi hơn nhưng loại nhầm nhiều hơn. Không có ngưỡng "đúng", chỉ có ngưỡng hợp với chi phí.
+**Trả lời ngắn:** khi một lớp rất hiếm, đoán toàn lớp còn lại đã được accuracy cao.
 
-### 2.3 Ví dụ tính tay
-8 ảnh, xếp theo điểm giảm dần. L là lỗi, T là tốt:
+**Ví dụ:** 100 ảnh, 10 ảnh lỗi. Model luôn trả lời PASS thì đúng 90 ảnh, accuracy 90%, nhưng không bắt được ảnh lỗi nào.
+
+**Trong dự án:** val có 350 ảnh, 37 ảnh lỗi. Mốc A0 luôn đoán PASS, đúng 313/350 = **89,4%**, recall bằng 0
+(`reports/experiments/A0-majority-baseline.json`).
+
+**Dễ nhầm:** "90% là khá tốt". Phải so với mốc đoán toàn một lớp, và nhìn recall (bắt được bao nhiêu phần ảnh lỗi) cùng
+precision (trong các ảnh bị báo lỗi, bao nhiêu phần lỗi thật).
+
+### 2.2 Recall, precision và F1 khác nhau ở đâu?
+
+**Trả lời ngắn:** nhìn xem mỗi điểm chia cho số nào. Recall chia cho số hàng lỗi **thật**, precision chia cho số lần máy **báo** lỗi.
+
+**Ví dụ:** có 20 sản phẩm lỗi. Máy báo FAIL 10 cái, trong đó 9 cái lỗi thật.
+
+| điểm | chia cho | tính | thấp nghĩa là |
+|---|---|---|---|
+| recall | số hàng lỗi thật | 9/20 = 45% | bỏ sót nhiều |
+| precision | số lần máy báo lỗi | 9/10 = 90% | báo nhầm nhiều |
+| F1 | gộp hai điểm trên (trung bình điều hoà) | 2 × 0,45 × 0,9 / (0,45 + 0,9) = 60% | ít nhất một điểm bị thấp |
+
+Máy này **bỏ sót nhiều** (11 cái) nhưng chỉ báo nhầm 1 cái.
+
+**Trong dự án:** đặc tả đòi F1 ≥ 0,95 trên test. Trên val, A2 được 0,879 ± 0,023 qua 3 seed
+([`m2-first-runs.md`](milestones/m2-first-runs.md)).
+
+**Dễ nhầm:** đọc ngược recall và precision. Hoàng từng trả lời ngược câu này. F1 lại phụ thuộc ngưỡng, nên luôn ghi ngưỡng đi kèm.
+
+### 2.3 Ngưỡng quyết định đổi điều gì?
+
+**Trả lời ngắn:** model chỉ cho điểm. Ngưỡng biến điểm thành PASS/FAIL, và dời ngưỡng là đổi loại sai này lấy loại sai kia.
+
+Có hai kiểu sai:
+- **False negative (FN):** ảnh lỗi bị cho PASS. Hàng lỗi tới tay khách, thường đắt nhất.
+- **False positive (FP):** ảnh tốt bị báo FAIL. Tốn công kiểm tra lại.
+
+**Ví dụ:** 8 ảnh xếp theo điểm giảm dần (L là lỗi, T là tốt). Ảnh có điểm ≥ ngưỡng bị báo FAIL.
 
 | điểm | 0,9 | 0,8 | 0,7 | 0,6 | 0,5 | 0,4 | 0,3 | 0,2 |
 |---|---|---|---|---|---|---|---|---|
 | thật | L | T | L | T | T | L | T | T |
 
-- **Ngưỡng 0,7:** đoán FAIL 3 ảnh đầu. TP = 2, FP = 1, FN = 1. Precision = 2/3, recall = 2/3, FPR = 1/5 = 20%.
-- **AP:** lấy precision tại mỗi ảnh lỗi rồi chia trung bình: (1/1 + 2/3 + 3/6) / 3 = **0,722**.
-- **ROC-AUC:** trong 3 × 5 = 15 cặp (lỗi, tốt), có 5 + 4 + 2 = 11 cặp ảnh lỗi điểm cao hơn: 11/15 = **0,733**.
-- **Recall tại FPR ≤ 20%:** được sai tối đa 1 ảnh tốt, nên hạ ngưỡng được tới 0,7. Recall = **2/3**.
+| ngưỡng | báo FAIL | TP | FP | FN | recall | FPR (tỉ lệ ảnh tốt bị loại) |
+|---|---|---|---|---|---|---|
+| 0,9 | 1 ảnh | 1 | 0 | 2 | 1/3 | 0/5 |
+| 0,7 | 3 ảnh | 2 | 1 | 1 | 2/3 | 1/5 |
+| 0,4 | 6 ảnh | 3 | 3 | 0 | 3/3 | 3/5 |
 
-(Cách tính AP này đúng khi không có điểm trùng nhau.)
+Hạ ngưỡng thì bắt thêm lỗi nhưng loại nhầm thêm ảnh tốt.
 
-### 2.4 Recall, precision, F1: nhìn xem chia cho số nào
-Có 20 sản phẩm lỗi. Máy báo FAIL 10 cái, trong đó 9 cái lỗi thật.
+**Trong dự án:** để bắt 36/37 ảnh lỗi, số ảnh tốt (trên 313) bị loại nhầm là (`threshold_alternatives.recall_floor` trong các
+record `exp-a2-resnet18-seed*.json`, `exp-a3-resnet18-aug-seed*.json`):
 
-| điểm | chia cho | tính | thấp nghĩa là |
+| | seed 42 | seed 43 | seed 44 |
 |---|---|---|---|
-| recall | số hàng lỗi **thật** | 9/20 = 45% | bỏ sót nhiều |
-| precision | số lần máy **báo** lỗi | 9/10 = 90% | báo nhầm nhiều |
-| F1 | gộp hai điểm trên | 2 × 0,45 × 0,9 / (0,45 + 0,9) = 60% | ít nhất một điểm bị thấp |
+| A2 | 123 | 29 | 246 |
+| A3 | 31 | 20 | 59 |
 
-Máy này **bỏ sót nhiều** (11 cái), chỉ báo nhầm 1 cái. Mình từng trả lời ngược câu này.
+Cùng một cấu hình mà con số này nhảy gấp vài lần giữa các seed, vì nó do một hai ảnh lỗi khó nhất quyết định. A3 thấp hơn A2 ở cả
+3 seed, nhưng đây là quan sát chưa có kiểm định.
 
-### 2.5 Không được nhìn test
-Chỉnh model theo điểm test thì điểm đó không còn cho biết model chạy ra sao với ảnh mới. Vì vậy ngưỡng và cấu hình chọn trên
-val, còn test chỉ mở lúc cuối.
+**Dễ nhầm:** nghĩ có một ngưỡng "đúng". Ngưỡng phụ thuộc vào giá của hai kiểu sai, và phải chọn trên val.
 
-### 2.6 Val nhỏ nên điểm rất nhiễu
-Val có 37 ảnh lỗi, nên đúng thêm **một ảnh** là recall nhảy khoảng 2,7 điểm phần trăm. Model hơn nhau 2 điểm chưa nói lên gì.
-Vì vậy phải chạy nhiều seed và báo khoảng tin cậy.
+### 2.4 AP và ROC-AUC đo gì, khác nhau ở đâu?
+
+**Trả lời ngắn:** cả hai đo khả năng **xếp** ảnh lỗi lên trên ảnh tốt, không phụ thuộc ngưỡng. AP nhạy hơn với ảnh tốt chen
+lên đầu danh sách.
+
+**AP, từng bước** (dùng 8 ảnh ở 2.3): đi từ trên xuống, mỗi khi gặp ảnh lỗi thì tính precision tới vị trí đó.
+
+| ảnh lỗi ở vị trí | số ảnh lỗi tới đó | precision |
+|---|---|---|
+| 1 | 1 | 1/1 = 1,00 |
+| 3 | 2 | 2/3 = 0,67 |
+| 6 | 3 | 3/6 = 0,50 |
+
+AP = (1 + 0,67 + 0,5) / 3 = **0,722**. Cách tính này đúng khi không có điểm trùng nhau.
+
+**ROC-AUC, từng bước:** ghép mỗi ảnh lỗi với mỗi ảnh tốt, được 3 × 5 = 15 cặp. Đếm cặp mà ảnh lỗi điểm cao hơn: ảnh lỗi 0,9
+thắng 5 ảnh tốt, ảnh 0,7 thắng 4, ảnh 0,4 thắng 2. ROC-AUC = 11/15 = **0,733**.
+
+**Trong dự án:** A0 có AP 0,106 (bằng tỉ lệ ảnh lỗi) và ROC-AUC 0,500: đó là mức đoán bừa của mỗi metric. A2 có AP 0,924 ± 0,010 qua 3 seed.
+
+**Dễ nhầm:** AP cao không có nghĩa là bắt hết lỗi với ít báo nhầm. Mỗi ảnh lỗi chỉ đóng góp 1/37 vào AP, nên một ảnh lỗi bị
+xếp rất sâu hầu như không kéo AP xuống. Đó là lý do A2 có AP cao nhưng có seed loại nhầm rất nhiều ở 2.3.
+
+**Tự thử:** đổi chỗ ảnh ở vị trí 2 và 3. AP bằng bao nhiêu?
+<details><summary>Đáp án</summary>
+
+Thứ tự mới `L L T T T L T T`, AP = (1 + 1 + 3/6) / 3 = **0,833**.
+</details>
+
+### 2.5 Recall tại FPR cố định trả lời câu hỏi gì?
+
+**Trả lời ngắn:** "nếu chỉ được loại nhầm tối đa x% ảnh tốt, bắt được bao nhiêu phần ảnh lỗi?". Mọi model bị so ở cùng mức
+báo nhầm, nên công bằng hơn so F1 ở ngưỡng riêng của từng model.
+
+**Ví dụ** (8 ảnh ở 2.3): FPR ≤ 20% nghĩa là được loại nhầm 0,2 × 5 = 1 ảnh tốt. Hạ ngưỡng tới 0,7 thì đã loại nhầm 1 ảnh
+(0,8), hạ tiếp tới 0,6 là 2 ảnh, vượt mức. Vậy recall = **2/3**.
+
+**Trong dự án:** val có 313 ảnh tốt, nên FPR ≤ 1% là tối đa 3 ảnh, FPR ≤ 5% là tối đa 15 ảnh. A2 đạt 0,829 và 0,919 (trung bình 3 seed,
+`python scripts/compare_runs.py`). Hàm là `recall_at_fpr` trong `src/indvis/evaluation/metrics.py`.
+
+**Dễ nhầm:**
+- Ảnh **trùng điểm** phải vào hoặc ra cùng nhau. Tách chúng là tự chọn kết quả đẹp.
+- Ngưỡng ở đây được tìm trên chính tập đang chấm, nên đây là số đo khả năng xếp hạng, không phải kết quả tại ngưỡng đã đóng băng.
+
+### 2.6 Vì sao không được nhìn test?
+
+**Trả lời ngắn:** chỉnh bất cứ gì theo điểm test thì điểm đó không còn đo được model chạy ra sao với ảnh mới.
+
+**Ví dụ:** thử 10 cấu hình rồi giữ cái có điểm test cao nhất. Một phần độ cao đó là may mắn trên đúng 1.004 ảnh này, sang ảnh
+mới sẽ mất.
+
+**Trong dự án:** cấu hình, epoch và ngưỡng chọn trên val. Test chỉ chấm **một lần** cho mỗi họ model (task A5). Code train từ
+chối nạp test ở hai chỗ: `ClassificationDataset` và `build_dataloaders`.
+
+**Dễ nhầm:** điểm val cũng đã bị "dùng" để chọn epoch và ngưỡng, nên nó cũng đẹp hơn thực tế một chút.
+
+### 2.7 Vì sao val nhỏ làm kết quả nhiễu?
+
+**Trả lời ngắn:** khi chỉ có ít ảnh lỗi, đúng thêm hoặc sai thêm một ảnh đã đổi metric khá nhiều.
+
+**Ví dụ:** val có 37 ảnh lỗi. Bắt thêm một ảnh làm recall tăng 1/37 ≈ **2,7 điểm phần trăm**.
+
+**Trong dự án:** hiệu AP giữa A3 và A2 là −0,004, khoảng tin cậy 95% từ −0,040 đến +0,030. Khoảng này chứa 0, nên chưa phân
+biệt được ([`m2-first-runs.md`](milestones/m2-first-runs.md)). Nhiễu do seed cũng lớn: ở seed 43, A3 hơn A2 (0,948 so với
+0,936), còn ở seed 42 và 44 thì ngược lại. Chỉ chạy seed 43 là đã kết luận sai.
+
+**Dễ nhầm:** "model A hơn B 0,01 AP nên A tốt hơn". Phải xem hiệu đó có lớn hơn độ tán giữa các seed không.
 
 ## 3. Học gì ở từng task
 
@@ -196,54 +289,98 @@ python scripts/train_classifier.py --config configs/classification/a2_resnet18.y
 python scripts/analyze_errors.py runs/exp-a2-resnet18-seed42 runs/exp-a2-resnet18-seed43 runs/exp-a2-resnet18-seed44
 ```
 
+**Máy của Hoàng:** RAM khoảng 6,7 GB, thường chỉ trống khoảng 1 GB; GPU GTX 1650 4 GB. Config dùng 8 worker, máy này
+chạy với `--set data.num_workers=2`. Đã train A1–A4 với AMP, không gặp NaN.
+
 ## 5. Nhật ký kinh nghiệm
 
-Mỗi mục nên ngắn: gặp gì, vì sao, rút ra gì. Ghi cả lần thất bại.
+Viết bài mới theo `AGENTS.md` mục D: mỗi bài một ý, tiêu đề nói luôn bài học, có "vì sao" từng bước và nguồn của số liệu.
 
-### 2026-12-29: train xong mới báo lỗi
-- **Gặp gì:** bản code cũ, dùng ngưỡng `fixed` với model thật thì tới bước chấm điểm cuối mới lỗi, không có `metrics.json`.
-  Phát hiện khi đọc code, chưa ai mất kết quả thật.
-- **Vì sao:** hàm chấm điểm không được truyền giá trị ngưỡng, và config không kiểm tra trước.
-- **Rút ra:** kiểm tra config **trước** khi train. Lỗi sau một giờ GPU đắt hơn nhiều so với lỗi ở giây đầu tiên. Đã sửa.
+### Kiểm tra config trước khi train, đừng để lỗi lộ ra ở bước cuối
 
-### 2026-12-29: gõ sai mà không ai báo
-- **Gặp gì:** gõ sai `checkpoint_metric` thì code cũ âm thầm chuyển sang dùng val loss.
-- **Vì sao:** code viết kiểu "nếu là AP thì..., còn lại thì...".
-- **Rút ra:** giá trị lạ phải báo lỗi, đừng để rơi vào nhánh `else`. Đã sửa.
+_2026-12-29 · M2 · `src/indvis/vision/train.py`, `src/indvis/vision/config.py`_
 
-### 2026-12-29: chạy trong container thì mất git commit
-- **Gặp gì:** đọc code thấy khi chạy trên Modal, commit sẽ là `null`.
-- **Vì sao:** container chỉ chép code, không có thư mục `.git`.
-- **Rút ra:** lấy commit ở máy mình rồi gửi kèm vào container. Đã sửa.
+**Chuyện gì xảy ra:** khi đọc code cũ thấy: nếu chọn ngưỡng kiểu `fixed` cho một model thật, việc train vẫn chạy hết, tới bước
+chấm điểm cuối mới báo lỗi và không ghi `metrics.json`. Chưa mất kết quả thật nào, vì phát hiện khi đọc code.
 
-### 2026-12-29: máy của Hoàng
-- RAM khoảng 6,7 GB, thường chỉ trống khoảng 1 GB. GPU GTX 1650 4 GB, PyTorch nhận được.
-- **Cần nhớ:** config A2 dùng 8 worker, máy này dùng `--set data.num_workers=2`. Đã train A1–A4 với AMP, không gặp NaN.
+**Vì sao:** hàm chấm điểm cần giá trị ngưỡng nhưng không được truyền vào. Config cũng không được kiểm tra lúc đầu, nên lỗi chỉ
+lộ ra khi code chạy tới dòng dùng ngưỡng, tức là sau khi đã train xong.
 
-### 2026-12-30: file kết quả làm tròn điểm
-- **Gặp gì:** tính lại AP của thí nghiệm A4 từ `predictions_val.csv` chỉ được 0,879, trong khi `metrics.json` ghi 0,905.
-- **Vì sao:** file CSV làm tròn điểm còn 6 chữ số, nhiều ảnh thành trùng điểm nên thứ hạng thay đổi.
-- **Rút ra:** hai nơi ghi cùng một số mà lệch nhau thì phải tìm nguyên nhân trước khi viết kết luận. Đã sửa.
+**Đã xử lý:** truyền ngưỡng vào hàm chấm điểm và kiểm tra config ngay khi nạp.
 
-### 2026-12-30: mất một lần train giữa chừng
-- **Gặp gì:** máy khởi động lại khi A2 seed 43 đã tới epoch 15, phải train lại từ đầu. Nhiều khả năng do hết pin.
-- **Vì sao:** bắt đầu train khi máy đang dùng pin, và code chưa có cách chạy tiếp từ checkpoint.
-- **Rút ra:** cắm sạc trước khi train. Chạy nhiều lần thì viết script biết bỏ qua lần đã xong.
+**Lần sau:** với lệnh chạy lâu, kiểm tra mọi tham số trước khi bắt đầu. Lỗi ở giây đầu rẻ hơn nhiều so với lỗi sau một giờ GPU.
 
-### 2026-12-30: hai giả thuyết nghe hợp lý đều không đứng vững
-- **Gặp gì:** thấy 3 ảnh bị sót có vết sát mép, nên nghĩ model yếu ở mép ảnh. Đếm đủ thì model luôn bắt được 10/13 vết chạm mép. Sau
-  đó nghĩ ảnh to hơn sẽ cứu vết nhỏ, train 3 seed thì AP không tăng (0,907 so với 0,924).
-- **Vì sao:** ban đầu chỉ nhìn những ca sai, không nhìn những ca giống vậy mà model làm đúng.
-- **Rút ra:** luôn đếm cả ca đúng. Ghi quy tắc quyết định trước khi train, để không chọn kết quả theo ý mình.
+### Giá trị lạ phải báo lỗi, đừng để rơi vào nhánh `else`
 
-### Mẫu để chép
-```markdown
-### <ngày>: <một câu tóm tắt>
-- **Gặp gì:**
-- **Vì sao:**
-- **Rút ra:**
-- **Chưa hiểu:**
-```
+_2026-12-29 · M2 · `checkpoint_metric` trong config_
+
+**Chuyện gì xảy ra:** gõ sai tên `checkpoint_metric` thì code cũ không báo gì, mà lặng lẽ chọn checkpoint theo val loss.
+
+**Vì sao:** code viết kiểu "nếu là AP thì chọn theo AP, còn lại thì theo loss". Mọi giá trị không phải AP, kể cả chữ gõ sai,
+đều đi vào nhánh "còn lại". Run vẫn chạy và cho kết quả, chỉ là theo một tiêu chí khác với ý định.
+
+**Đã xử lý:** liệt kê rõ các giá trị hợp lệ và báo lỗi với giá trị khác.
+
+**Lần sau:** với tham số chỉ có vài lựa chọn, kiểm tra từng giá trị hợp lệ và báo lỗi khi không khớp.
+
+### Code chạy trong container không thấy `.git`, nên phải gửi commit kèm theo
+
+_2026-12-29 · M2 · `modal_apps/train_classifier.py`, `src/indvis/common.py`_
+
+**Chuyện gì xảy ra:** khi đọc code thấy nếu train trên Modal, record sẽ ghi commit là `null`.
+
+**Vì sao:** commit được lấy bằng cách hỏi git trong thư mục code. Modal chỉ chép các file code vào container, không chép thư
+mục `.git`, nên git trong container không biết commit nào.
+
+**Đã xử lý:** lấy commit và trạng thái `git_dirty` ở máy chạy lệnh, rồi gửi vào container.
+
+**Lần sau:** khi đưa code sang máy khác, kiểm tra thông tin dùng để tái lập (commit, hash dữ liệu) còn đi theo không.
+
+### Làm tròn điểm số có thể làm đổi AP
+
+_2026-12-30 · thí nghiệm A4 · commit `56e2a1f`_
+
+**Chuyện gì xảy ra:** tính lại AP từ `predictions_val.csv` được 0,879, trong khi `metrics.json` ghi 0,905. Hai số này đáng lẽ
+phải bằng nhau.
+
+**Vì sao:** AP chỉ phụ thuộc vào **thứ tự** các ảnh khi xếp theo điểm (xem 2.3). File CSV làm tròn điểm còn 6 chữ số thập
+phân, nên 0,99999991 và 0,99999992 đều thành 1,000000. Hai ảnh có thứ tự rõ ràng trở thành bằng điểm, và AP thay đổi.
+`metrics.json` không bị ảnh hưởng vì được tính trước khi làm tròn.
+
+**Đã xử lý:** ghi điểm đủ độ chính xác, thêm test kiểm tra hai điểm rất gần nhau vẫn khác nhau sau khi ghi ra file. Các run
+A0–A4 đã chạy trước khi sửa, nên khi phân tích phải tính lại điểm từ `best.pt`.
+
+**Lần sau:** chỉ làm tròn khi hiển thị. Hai nơi ghi cùng một số mà lệch nhau thì tìm nguyên nhân trước khi viết kết luận.
+
+### Run dài cần chạy tiếp được từ checkpoint
+
+_2026-12-30 · thí nghiệm A2 seed 43_
+
+**Chuyện gì xảy ra:** máy khởi động lại khi run đã tới epoch 15, phải train lại từ đầu.
+
+**Vì sao:** nhiều khả năng máy hết pin, vì bắt đầu train khi đang dùng pin; chưa xác nhận được. Code lưu `best.pt` nhưng chưa
+có cách chạy tiếp từ checkpoint, nên mọi epoch đã chạy đều mất.
+
+**Đã xử lý:** chưa. Tạm thời cắm sạc trước khi train.
+
+**Lần sau:** khi chạy nhiều seed, viết script bỏ qua run đã xong. Nếu thêm chức năng chạy tiếp, chỉ cho chạy tiếp khi config,
+dữ liệu và code khớp với run dở dang (`AGENTS.md` quy tắc 23).
+
+### Muốn biết model yếu ở đâu, phải đếm cả ca nó làm đúng
+
+_2026-12-30 · task A4 · [`m2-error-analysis.md`](milestones/m2-error-analysis.md), `scripts/analyze_errors.py`_
+
+**Chuyện gì xảy ra:** ba ảnh bị bỏ lọt nhiều nhất (11417, 10900, 12245) đều có vết sát mép, nên Hoàng đoán model yếu ở mép ảnh.
+Sau đó lại đoán ảnh to hơn sẽ giúp bắt vết nhỏ. Cả hai giả thuyết đều sai.
+
+**Vì sao đoán sai:** chỉ nhìn những ca model làm sai. Đếm đủ thì trong val có 13 vết chạm mép, và model luôn bắt được 10. Ba ảnh
+kia bị sót vì lý do khác. Với giả thuyết thứ hai, train lại 3 seed với ảnh 640×224 được AP 0,907, không hơn 0,924 của 448×160.
+
+**Đã xử lý:** chia ảnh lỗi theo kích thước và độ tương phản. Vết nhỏ (≤ 642 px) hoặc mờ bị sót 17/72 lượt, vết vừa to vừa rõ 0/39
+lượt (mỗi ảnh chấm 3 lượt, một lượt mỗi seed). Nhóm này được chia **sau** khi xem kết quả, nên vẫn là giả thuyết. Giữ 448×160 vì
+chạy nhanh hơn; learning rate chưa chỉnh cho ảnh to nên chưa loại hẳn hướng đó.
+
+**Lần sau:** với mỗi giả thuyết, đếm cả ca đúng lẫn ca sai. Ghi quy tắc quyết định trước khi train để không chọn kết quả theo ý mình.
 
 ## 6. Tự kiểm tra kiểu phỏng vấn
 
