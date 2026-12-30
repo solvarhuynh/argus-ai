@@ -202,10 +202,19 @@ này công bằng hơn F1, vì mọi model chịu cùng một mức loại nhầ
 - Dễ sai: các ảnh **trùng điểm** phải vào hoặc ra cùng nhau, không được tách ra để lấy điểm đẹp.
 - Dễ sai: không ngưỡng nào đạt thì recall là 0, không phải báo lỗi.
 
-**A2. Lần train đầu tiên.** Mục tiêu là chứng minh đường chạy thông, chưa phải điểm cao.
-- Chạy thử 1 epoch với 64 ảnh trước, rồi mới chạy đủ.
-- Đọc biểu đồ: train loss giảm mà val loss tăng thì nghi overfit. Cả hai không giảm thì nghi learning rate hoặc nhãn.
-- Commit trước khi chạy. Run có `git_dirty: true` không được tính là kết quả chính thức.
+**A2. Lần train GPU đầu tiên.** Mục tiêu của task là kiểm tra toàn bộ đường chạy, từ nạp ảnh đến lưu checkpoint và ghi kết quả
+validation. Thí nghiệm dùng ResNet-18 đã học sẵn trên ImageNet, seed 42.
+
+- **Chạy thử trên máy cá nhân.** Hoàng chạy 1 epoch trên GTX 1650 với 64 ảnh train và 64 ảnh validation. Lượt thử này (*smoke test*)
+  xác nhận pipeline nạp được dữ liệu, cập nhật trọng số trên GPU, chấm validation và ghi kết quả. Mẫu nhỏ giúp phát hiện lỗi sớm
+  trước khi chạy toàn bộ dữ liệu.
+- **Chạy đủ trên cùng GPU.** Lượt chính dùng 1.981 ảnh train và 350 ảnh validation. Sau 10 epoch, checkpoint được chọn ở epoch 5
+  theo AP trên validation, đạt **0,918**. Lượt chạy mất khoảng **14 phút**, với mức dùng bộ nhớ GPU đỉnh được ghi là **0,78 GB**.
+  Khi giảng lại, mở [bản ghi seed 42](../reports/experiments/exp-a2-resnet18-seed42.json) để chỉ ra commit `c3837c1`,
+  `git_dirty: false`, thời gian, bộ nhớ GPU và epoch được chọn. Commit sạch giúp truy lại đúng code đã chạy.
+- **Phần Modal còn mở.** Lượt local xác nhận pipeline train trên GPU. Theo [kế hoạch nhóm](team-plan.md), phần Modal còn cần kiểm
+  tra dữ liệu trên volume (ổ lưu trữ của Modal) bằng `check_data`, chạy thử một lượt ngắn, rồi chạy đủ với seed 42 trong container.
+  Xem [báo cáo lượt chạy](milestones/m2-first-runs.md) và [quy trình Modal](milestones/m2-classification.md).
 
 **A3. So sánh A0–A4.** Mỗi thí nghiệm trả lời một câu hỏi:
 
