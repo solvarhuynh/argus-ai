@@ -29,7 +29,7 @@ An actual training sample and its ground truth annotation, not model predictions
 
 Rebuild the figure with `python scripts/visualize_workflow.py`.
 
-**Status: M1 complete (dataset audit). M2 in progress — A0–A4 trained once each (seed 42). Best validation AP so far: 0.918 (ResNet-18). Repeated seeds and the final test evaluation are still to do.**
+**Status: M1 complete (dataset audit). M2 in progress — A0–A4 trained, A2 and A3 with three seeds. Best validation AP: 0.924 ± 0.010 (ResNet-18). The final test evaluation is still to do.**
 
 ## What exists today
 
@@ -40,7 +40,7 @@ Rebuild the figure with `python scripts/visualize_workflow.py`.
 | Audit findings | 0 corrupt files, 2 accidental duplicate files, no train/test leakage detected |
 | Splits | fit 1,981 / val 350 / test 1,004 (validation carved from train only) |
 | Tests | 88 passing, synthetic fixtures only |
-| Classification | A0–A4 trained with one seed, validation results only: [`m2-first-runs.md`](docs/milestones/m2-first-runs.md) |
+| Classification | A0–A4 trained, validation results only: [`m2-first-runs.md`](docs/milestones/m2-first-runs.md) |
 
 Read [`reports/dataset-audit.md`](reports/dataset-audit.md) for the measured numbers and
 [`docs/milestones/m2-classification.md`](docs/milestones/m2-classification.md) for the M2 pipeline.
@@ -132,7 +132,7 @@ argus-ai/
 | milestone | scope | status |
 |---|---|---|
 | M1 | setup, spec, dataset audit, splits | done |
-| M2 | binary PASS/FAIL classification baselines | in progress — first runs done, repeated seeds and test evaluation pending |
+| M2 | binary PASS/FAIL classification baselines | in progress — A0–A4 trained, backbone comparison and test evaluation pending |
 | M3 | defect segmentation (localization) | planned |
 | M4 | document retrieval for QC manuals: BM25, dense, hybrid, reranking | planned |
 | M5 | Vietnamese chatbot on a fine-tuned, self-hosted LLM: citations, tools, reports | planned |

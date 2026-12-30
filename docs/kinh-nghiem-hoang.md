@@ -93,6 +93,17 @@ này công bằng hơn F1, vì mọi model chịu cùng một mức loại nhầ
 | A3 | augmentation có giúp không? |
 | A1w, A4 | tăng trọng số ảnh lỗi (khoảng 8,48 lần) có giúp không? |
 
+Kết quả trên val (chi tiết ở [m2-first-runs.md](milestones/m2-first-runs.md)):
+
+| câu hỏi | trả lời | AP |
+|---|---|---|
+| transfer learning? | có, chênh rất lớn | ResNet-18 0,924 so với CNN nhỏ 0,402 |
+| augmentation? | chưa thấy giúp, nên chọn A2 vì đơn giản hơn | 0,921 so với 0,924 |
+| tăng trọng số, CNN nhỏ? | có giúp | 0,454 so với 0,402 |
+| tăng trọng số, ResNet-18? | chưa thấy giúp | 0,905 so với 0,924 |
+
+A2 và A3 là trung bình 3 seed. A1, A1w và A4 mới chạy 1 seed, nên chưa chắc bằng.
+
 Coi chừng nhầm mã: **task** A1 là viết metric, **thí nghiệm** A1 là CNN nhỏ.
 
 ### Đợt 2–3: hiểu lỗi và khoanh vùng
@@ -130,7 +141,7 @@ python -m pytest                       # toàn bộ test, không cần dataset
 python -m pytest tests/test_metrics.py # chỉ một file, dùng khi đang sửa
 ruff check .                           # lint giống CI
 
-git switch -c a1-recall-at-fpr         # mỗi task một nhánh
+git switch hoang-cv                    # nhánh làm việc của Hoàng, không đẩy thẳng lên main
 
 # xem config sẽ chạy, chưa train
 python scripts/train_classifier.py --config configs/classification/a2_resnet18.yaml --print-config
