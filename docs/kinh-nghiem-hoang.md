@@ -6,6 +6,25 @@ Hoàng ghi, Nghĩa học ké. Kế hoạch chính thức nằm ở [team-plan.md
 **Cách dùng:** trước khi làm task thì đọc mục 3 của task đó. Làm xong thì ghi một mục vào phần 5 và thử trả lời phần 6
 mà không nhìn đáp án.
 
+## Đang ở đâu (30/12/2026)
+
+| việc | tình trạng |
+|---|---|
+| A1, A2, A3, A4 | code và kết quả đã xong, **chờ Nghĩa review và mình giảng lại** |
+| T0.1 `InspectionResult` | chưa làm, cần xong trước A12 và A15 |
+| T0.2 thiết lập chung | có mẫu PR và CI; chưa khóa `main`, chưa đặt ngân sách Modal |
+| tiếp theo | A14: so ResNet-18 với model khác |
+
+**Model tốt nhất hiện tại: thí nghiệm A2** (ResNet-18 học sẵn, ảnh 448×160). Trên val, trung bình 3 seed:
+
+| | A2 đạt | mục tiêu (tính trên test) |
+|---|---|---|
+| AP | 0,924 | không đặt |
+| F1 | 0,879 | 0,95 |
+| recall khi loại nhầm tối đa 5% hàng tốt | 0,919 (khoảng 34/37 ảnh lỗi) | 0,95 |
+
+Điểm yếu: hay bỏ sót vết quá nhỏ hoặc quá mờ. Tập test chưa được mở.
+
 ## 1. Hiểu dự án trong 2 phút
 
 - **Đầu vào:** ảnh bề mặt kim loại, khoảng 229 × 637 px. **Đầu ra:** PASS hoặc FAIL, sau này thêm vùng lỗi.
@@ -30,7 +49,7 @@ mà không nhìn đáp án.
 
 Nên đọc theo đúng thứ tự trên.
 
-## 2. Năm ý phải nắm chắc
+## 2. Sáu ý phải nắm chắc
 
 ### 2.1 Accuracy đánh lừa mình
 Mốc sàn A0 luôn đoán PASS. Trên val nó đúng 313/350 = **89,4%**, nhưng bỏ sót cả 37 ảnh lỗi. Khi một lớp quá ít, phải nhìn
@@ -56,11 +75,22 @@ Hạ ngưỡng thì bắt được nhiều lỗi hơn nhưng loại nhầm nhi�
 
 (Cách tính AP này đúng khi không có điểm trùng nhau.)
 
-### 2.4 Không được nhìn test
+### 2.4 Recall, precision, F1: nhìn xem chia cho số nào
+Có 20 sản phẩm lỗi. Máy báo FAIL 10 cái, trong đó 9 cái lỗi thật.
+
+| điểm | chia cho | tính | thấp nghĩa là |
+|---|---|---|---|
+| recall | số hàng lỗi **thật** | 9/20 = 45% | bỏ sót nhiều |
+| precision | số lần máy **báo** lỗi | 9/10 = 90% | báo nhầm nhiều |
+| F1 | gộp hai điểm trên | 2 × 0,45 × 0,9 / (0,45 + 0,9) = 60% | ít nhất một điểm bị thấp |
+
+Máy này **bỏ sót nhiều** (11 cái), chỉ báo nhầm 1 cái. Mình từng trả lời ngược câu này.
+
+### 2.5 Không được nhìn test
 Chỉnh model theo điểm test thì điểm đó không còn cho biết model chạy ra sao với ảnh mới. Vì vậy ngưỡng và cấu hình chọn trên
 val, còn test chỉ mở lúc cuối.
 
-### 2.5 Val nhỏ nên điểm rất nhiễu
+### 2.6 Val nhỏ nên điểm rất nhiễu
 Val có 37 ảnh lỗi, nên đúng thêm **một ảnh** là recall nhảy khoảng 2,7 điểm phần trăm. Model hơn nhau 2 điểm chưa nói lên gì.
 Vì vậy phải chạy nhiều seed và báo khoảng tin cậy.
 
@@ -97,20 +127,33 @@ Kết quả trên val (chi tiết ở [m2-first-runs.md](milestones/m2-first-run
 
 | câu hỏi | trả lời | AP |
 |---|---|---|
-| transfer learning? | có, chênh rất lớn | ResNet-18 0,924 so với CNN nhỏ 0,402 |
+| transfer learning? | nhiều khả năng có, chênh rất lớn | ResNet-18 0,924 so với CNN nhỏ 0,402 |
 | augmentation? | chưa thấy giúp, nên chọn A2 vì đơn giản hơn | 0,921 so với 0,924 |
-| tăng trọng số, CNN nhỏ? | có giúp | 0,454 so với 0,402 |
+| tăng trọng số, CNN nhỏ? | có vẻ giúp | 0,454 so với 0,402 |
 | tăng trọng số, ResNet-18? | chưa thấy giúp | 0,905 so với 0,924 |
 
-A2 và A3 là trung bình 3 seed. A1, A1w và A4 mới chạy 1 seed, nên chưa chắc bằng.
+A2 và A3 là trung bình 3 seed. A1, A1w và A4 mới chạy 1 seed, nên chưa chắc bằng. ResNet-18 và CNN nhỏ còn khác nhau về cấu trúc,
+nên muốn chắc chắn là nhờ học sẵn thì phải train thêm ResNet-18 **không** học sẵn.
 
 Coi chừng nhầm mã: **task** A1 là viết metric, **thí nghiệm** A1 là CNN nhỏ.
 
 ### Đợt 2–3: hiểu lỗi và khoanh vùng
+**A4. Phân tích lỗi.** Câu hỏi: "A2 sai ở những ảnh nào, và vì sao?" Chi tiết ở
+[m2-error-analysis.md](milestones/m2-error-analysis.md). Mỗi ảnh được chấm 3 lượt, một lượt cho mỗi seed:
+
+| ảnh lỗi trong val | số ảnh | lượt bị bỏ sót |
+|---|---|---|
+| vết nhỏ (≤ 642 px) hoặc mờ (tương phản < 1) | 24 | 17/72 |
+| vết vừa to vừa rõ | 13 | 0/39 |
+
+- **Đoán sai lần 1:** tưởng model yếu với vết sát mép. Đếm đủ thì nó luôn bắt được 10/13 vết chạm mép.
+- **Đoán sai lần 2:** tưởng ảnh to sẽ cứu vết nhỏ. Train lại với ảnh 640×224 thì AP được 0,907, không hơn 0,924. Khoảng tin cậy của
+  mức chênh chứa 0, nên giữ 448×160 vì chạy nhanh hơn.
+- **Dễ sai:** nhóm "nhỏ hoặc mờ" được chia sau khi đã xem kết quả, nên đây là giả thuyết, chưa phải bằng chứng.
+
 | task | ý chính | dễ sai |
 |---|---|---|
 | A14 so backbone | đổi đúng một thứ mỗi lần | DINOv2 cần canvas khác, phải chạy lại ResNet-18 trên canvas đó |
-| A4 phân tích lỗi | xem tận mắt từng ảnh đoán sai | chỉ nhìn con số tổng |
 | A5 chấm test | đóng băng ngưỡng trước | thấy điểm thấp rồi quay lại chỉnh |
 | A6 dữ liệu mask | ảnh và mask phải biến đổi giống hệt nhau | resize mask bằng bilinear, sinh ra giá trị không phải 0/1 |
 | A7 Dice, IoU | đo độ chồng giữa vùng đoán và vùng thật | không quy ước trước khi mask rỗng |
@@ -143,8 +186,14 @@ ruff check .                           # lint giống CI
 
 git switch hoang-cv                    # nhánh làm việc của Hoàng, không đẩy thẳng lên main
 
+# bảng so sánh mọi thí nghiệm, không cần dataset
+python scripts/compare_runs.py
+
 # xem config sẽ chạy, chưa train
 python scripts/train_classifier.py --config configs/classification/a2_resnet18.yaml --print-config
+
+# phân tích ảnh đoán sai, cần dataset và checkpoint trong runs/
+python scripts/analyze_errors.py runs/exp-a2-resnet18-seed42 runs/exp-a2-resnet18-seed43 runs/exp-a2-resnet18-seed44
 ```
 
 ## 5. Nhật ký kinh nghiệm
@@ -245,9 +294,33 @@ Dữ liệu chỉ có một loại chi tiết và ít ảnh lỗi. Realtime là 
 thống không nói được đó là lỗi gì hay do đâu.
 </details>
 
+<details><summary>9. Vì sao A2 và A3 gần bằng điểm mà lại chọn A2?</summary>
+
+Chênh lệch AP là −0,004, khoảng tin cậy từ −0,040 đến +0,030, có chứa 0. Tức là chưa phân biệt được, nên chọn cách đơn giản hơn.
+Không được nói augmentation vô ích, chỉ là chưa thấy nó giúp trên dữ liệu này.
+</details>
+
+<details><summary>10. Vì sao phải chạy 3 seed?</summary>
+
+Mỗi lần train có may rủi. Ở seed 43, A3 hơn A2 (0,948 so với 0,936), nhưng ở seed 42 và 44 thì ngược lại. Chỉ chạy một seed là có thể
+kết luận sai.
+</details>
+
+<details><summary>11. Model hay sai ở đâu, và sao biết không phải do vết sát mép?</summary>
+
+Nó hay bỏ sót vết nhỏ hoặc mờ: 17/72 lượt, còn vết vừa to vừa rõ là 0/39. Vết sát mép thì phải đếm cả những ca model làm đúng: nó luôn
+bắt được 10/13 vết.
+</details>
+
+<details><summary>12. Ảnh to hơn không giúp, vậy lần train đó có phí không?</summary>
+
+Không. Quy tắc quyết định được ghi trước khi chạy, nên kết quả âm tính vẫn trả lời được câu hỏi. Nhưng learning rate giữ nguyên, chưa
+chỉnh cho ảnh to, nên chưa thể loại hẳn hướng này.
+</details>
+
 ## 7. Tiến độ của mình
 
-Chỉ đánh dấu khi đã review và **giảng lại được**.
+Chỉ đánh dấu khi đã review và **giảng lại được**. A1–A4 đã có code và kết quả, đang chờ hai bước này.
 
 - [ ] Đợt 0: T0.1 · T0.2
 - [ ] Đợt 1: A1 · A2 · A3
