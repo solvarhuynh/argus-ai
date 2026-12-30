@@ -8,6 +8,7 @@ import json
 import zipfile
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -116,3 +117,30 @@ def test_compare_runs_averages_seeds_and_skips_uncommitted_code(tmp_path, capsys
     archive("again", 2, 0.9)
     with pytest.raises(ValueError, match="archived twice"):
         script.build_table(tmp_path)
+
+
+def test_defect_features_measure_area_contrast_and_edge_distance():
+    script = load_script("analyze_errors")
+    gray = np.full((60, 40), 100.0)
+    gray[::2] += 4.0  # background: mean 102, standard deviation 2
+    mask = np.zeros((60, 40), dtype=bool)
+    mask[20:30, 5:9] = True
+    gray[mask] = 112.0
+    features = script.defect_features(gray, mask)
+    assert features["area_px"] == 40
+    assert features["contrast"] == pytest.approx(5.0, rel=0.05)
+    assert features["edge_px"] == 5
+
+    mask[20:30, 0:9] = True
+    assert script.defect_features(gray, mask)["edge_px"] == 0
+
+
+def test_miss_table_counts_misses_over_defects_and_runs():
+    defects = [
+        {"area_px": 10 * i, "contrast": float(i), "edge_px": 0 if i <= 2 else 5, "wrong_runs": wrong}
+        for i, wrong in enumerate((2, 1, 0, 0, 0, 0), start=1)
+    ]
+    table = load_script("analyze_errors").miss_table(defects, runs=2)
+    assert "| area_px low (10 to 20) | 2 | 2 | 3/4 = 75% |" in table
+    assert "| touches the edge | 2 | 2 | 3/4 = 75% |" in table
+    assert "| does not touch the edge | 4 | 0 | 0/8 = 0% |" in table

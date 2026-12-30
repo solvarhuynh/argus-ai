@@ -181,6 +181,12 @@ Mỗi mục nên ngắn: gặp gì, vì sao, rút ra gì. Ghi cả lần thất 
 - **Vì sao:** bắt đầu train khi máy đang dùng pin, và code chưa có cách chạy tiếp từ checkpoint.
 - **Rút ra:** cắm sạc trước khi train. Chạy nhiều lần thì viết script biết bỏ qua lần đã xong.
 
+### 2026-12-30: hai giả thuyết nghe hợp lý đều không đứng vững
+- **Gặp gì:** thấy 3 ảnh bị sót có vết sát mép, nên nghĩ model yếu ở mép ảnh. Đếm đủ thì model luôn bắt được 10/13 vết chạm mép. Sau
+  đó nghĩ ảnh to hơn sẽ cứu vết nhỏ, train 3 seed thì AP không tăng (0,907 so với 0,924).
+- **Vì sao:** ban đầu chỉ nhìn những ca sai, không nhìn những ca giống vậy mà model làm đúng.
+- **Rút ra:** luôn đếm cả ca đúng. Ghi quy tắc quyết định trước khi train, để không chọn kết quả theo ý mình.
+
 ### Mẫu để chép
 ```markdown
 ### <ngày>: <một câu tóm tắt>

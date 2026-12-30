@@ -13,7 +13,8 @@
 
 ## 2. Kết quả
 
-Bảng do `python scripts/compare_runs.py` sinh ra từ `reports/experiments/`:
+Bảng do `python scripts/compare_runs.py` sinh ra từ `reports/experiments/`. Lệnh này giờ in thêm dòng `A2-resnet18-canvas640`, thuộc
+[phân tích lỗi](m2-error-analysis.md):
 
 | experiment | seeds | AP | ROC-AUC | Recall@FPR≤1% | Recall@FPR≤5% | F1 |
 |---|---|---|---|---|---|---|
@@ -107,5 +108,5 @@ python scripts/train_classifier.py --config configs/classification/a2_resnet18.y
 1. **Cần Nghĩa thống nhất:** chọn A2 làm mốc chính, và task A2 chạy trên máy cá nhân có được tính là xong không?
 2. **T0.1:** chốt `InspectionResult`, làm chung.
 3. **Task A14:** thử backbone khác, vì mốc hiện tại nhiều khả năng chưa đạt mục tiêu.
-4. **Task A4:** phân tích lỗi đầy đủ, bắt đầu từ giả thuyết vết lỗi sát mép.
+4. **Task A4:** đã làm, xem [`m2-error-analysis.md`](m2-error-analysis.md). Giả thuyết vết lỗi sát mép ở mục 4 không đứng vững.
 5. Chưa chấm test cho tới khi chốt model và ngưỡng.
