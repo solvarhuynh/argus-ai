@@ -1,6 +1,6 @@
 # M2: kết quả train A0–A4
 
-30/12/2026. Người chạy: Lê Minh Hoàng, có Claude hỗ trợ. **Chỉ là kết quả validation.** Tập test chưa được dùng.
+30/12/2026. Người chạy: Lê Minh Hoàng. **Chỉ là kết quả validation.** Tập test chưa được dùng.
 
 ## 1. Tóm tắt
 

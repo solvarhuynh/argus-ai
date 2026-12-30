@@ -1,6 +1,6 @@
 # M2: phân tích lỗi phân loại (task A4)
 
-30/12/2026. Người làm: Lê Minh Hoàng, có Claude hỗ trợ. **Chỉ dùng validation** (37 ảnh lỗi, 313 ảnh tốt). Tập test chưa được dùng.
+30/12/2026. Người làm: Lê Minh Hoàng. **Chỉ dùng validation** (37 ảnh lỗi, 313 ảnh tốt). Tập test chưa được dùng.
 
 ## 1. Tóm tắt
 
