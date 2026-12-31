@@ -39,7 +39,7 @@ Rebuild the figure with `python scripts/visualize_workflow.py`.
 | Samples | 3,335 (2,331 train / 1,004 test), 356 defective |
 | Audit findings | 0 corrupt files, 2 accidental duplicate files, no train/test leakage detected |
 | Splits | fit 1,981 / val 350 / test 1,004 (validation carved from train only) |
-| Tests | 90 passing, synthetic fixtures only |
+| Tests | 97 passing, synthetic fixtures only |
 | Classification | [Baseline experiments](docs/milestones/m2-first-runs.md), [backbone comparison](docs/milestones/m2-backbone-comparison.md), and [one-time test evaluation](docs/milestones/m2-test-evaluation.md) |
 
 Read [`reports/dataset-audit.md`](reports/dataset-audit.md) for the measured numbers and

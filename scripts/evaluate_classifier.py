@@ -31,6 +31,8 @@ MANIFEST = REPO_ROOT / "data/manifests/dataset_manifest.jsonl"
 SPLITS = REPO_ROOT / "data/splits"
 DATA_ROOT = REPO_ROOT / "data/raw/KolektorSDD2"
 LEDGER = REPO_ROOT / "runs/a5/ledger/resnet18.jsonl"
+# Committed with the result, so other clones refuse a second test run too; the ledger is local only.
+RECORD = REPO_ROOT / "reports/experiments/a5/resnet18-frozen.json"
 MODEL_FAMILY = "resnet18"
 CANVAS = (448, 160)
 
@@ -159,9 +161,11 @@ def main(argv: list[str] | None = None) -> int:
     split = args.split
     started = False
     run_dir = resolve_path(args.run_dir)
-    if split == "test" and LEDGER.exists():
-        print(f"ERROR: official test already started for {MODEL_FAMILY}. See {LEDGER}", file=sys.stderr)
-        return 2
+    if split == "test":
+        for evidence in (LEDGER, RECORD):
+            if evidence.exists():
+                print(f"ERROR: official test already started for {MODEL_FAMILY}. See {evidence}", file=sys.stderr)
+                return 2
     try:
         plan = yaml.safe_load(PLAN.read_text(encoding="utf-8"))
         threshold = plan["threshold"]

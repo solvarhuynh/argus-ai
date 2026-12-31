@@ -50,7 +50,7 @@ def a5(tmp_path, monkeypatch, tiny_classification_data):
     }), encoding="utf-8")
     for name, value in {
         "PLAN": plan, "MANIFEST": data["manifest"], "SPLITS": data["splits"], "DATA_ROOT": data["root"],
-        "LEDGER": tmp_path / "ledger/resnet18.jsonl", "CANVAS": (32, 16),
+        "LEDGER": tmp_path / "ledger/resnet18.jsonl", "RECORD": tmp_path / "record.json", "CANVAS": (32, 16),
     }.items():
         monkeypatch.setattr(script, name, value)
     monkeypatch.setattr(script, "build_model", lambda *args, **kwargs: AlwaysFail())
@@ -123,6 +123,14 @@ def test_a5_failure_after_reservation_still_blocks_retry(a5, tmp_path, monkeypat
     assert [event["status"] for event in events] == ["started", "failed"]
     assert a5.main(["--split", "test", "--run-dir", str(tmp_path / "retry")]) == 2
     assert "official test already started" in capsys.readouterr().err
+
+
+def test_a5_committed_record_blocks_test_without_a_ledger(a5, tmp_path, capsys):
+    a5.RECORD.write_text("{}", encoding="utf-8")
+    assert a5.main(["--split", "test", "--run-dir", str(tmp_path / "other-clone")]) == 2
+    assert "official test already started" in capsys.readouterr().err
+    assert not a5.LEDGER.exists()
+    assert not (tmp_path / "other-clone").exists()
 
 
 def test_a5_reservation_is_exclusive(a5):

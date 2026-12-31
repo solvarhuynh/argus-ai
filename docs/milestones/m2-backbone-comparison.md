@@ -47,6 +47,9 @@ Mỗi lượt chạy tối đa 20 epoch, dừng sớm sau 5 epoch liên tiếp m
 CPU batch 1, 8 luồng, 5 lượt làm nóng, 50 ảnh validation, tính cả đọc ảnh và tiền xử lý.
 Số VRAM là bộ nhớ PyTorch cấp phát. Thời gian train từng seed có thể chênh do một số lượt chạy song song trên cùng GTX 1650.
 
+**Chưa chạy DINOv3 ConvNeXt-Tiny.** Ứng viên này có trong [tài liệu chọn model](../model-selection.md) nhưng có giấy phép riêng và
+phải xin quyền tải. Vì vậy A14 chưa cho biết nó tốt hơn hay kém hơn ResNet-18.
+
 ## Kết quả từng seed
 
 | Cấu hình | Seed | Epoch chọn / đã chạy | AP | Recall tại FPR ≤ 5% | Thời gian train (phút) |
@@ -120,6 +123,11 @@ cho mỗi seed. Đây là phân tích chẩn đoán trên cùng validation.
 - Dự đoán từng ảnh, checkpoint, benchmark CPU và runner đầy đủ nằm cục bộ tại `runs/a14-local/`. Trường `git_commit` trong
   bản ghi ghi phiên bản repo tại lúc chạy. `runner_sha256` nhận diện bản runner cục bộ dùng cho từng lượt. Việc tái lập toàn bộ
   A14 từ checkout còn phụ thuộc phần tích hợp runner vào pipeline.
+- **Không còn giữ đúng bản runner của 14/15 lượt.** Runner được sửa trong lúc chạy ma trận: 3 lượt ghi hash `a1837533…`, 11 lượt ghi
+  `fa5a594b…` (gồm checkpoint đã chốt), 1 lượt ghi `42d197e8…`. Chỉ bản cuối còn trên máy. Cấu hình từng lượt vẫn có trong bản ghi,
+  nhưng không thể chứng minh train lại sẽ chạy đúng code cũ.
+- Bản ghi seed 42 của EfficientNetV2-S và hai cấu hình ResNet-18 lấy từ lần chạy thứ hai. Lần đầu của cả ba dừng giữa chừng và không
+  có `metrics.json`, nên không có kết quả nào bị bỏ đi để chọn số đẹp hơn.
 - Revision của EfficientNetV2-S là `ee38fe1c4e8ca084db9b6ec22c3d6a7d02990704`. Revision của DINOv2-Small là
   `ed25f3a31f01632728cabb09d1542f84ab7b0056`. ResNet-18 dùng torchvision ImageNet V1.
 
@@ -142,8 +150,7 @@ python scripts/evaluate_classifier.py --split val --run-dir runs/a5/val-review-n
 Chọn một thư mục đầu ra mới cho mỗi lượt thử. Script chạy ResNet-18 trên CPU, đối chiếu từng quyết định PASS/FAIL với dự
 đoán validation đã lưu ở A14, rồi ghi `predictions_val.csv`, `metrics.json` và `report.md`.
 
-Sau khi Nghĩa review script và hai người thống nhất máy giữ nhật ký, dùng `--split test` với thư mục đầu ra mới cho lượt
-chính thức. Script đối chiếu lại validation, ghi trạng thái `started` vào `runs/a5/ledger/resnet18.jsonl`, rồi mới đọc ảnh
-test. Nhật ký áp dụng cho cùng thư mục repo, nên giữ nguyên nhật ký cùng kết quả nếu chuyển máy. Một lượt đã ghi `started`
-sẽ chặn lượt test kế tiếp, kể cả khi bị gián đoạn. Nếu file `predictions_test.csv` đã được ghi đủ, dùng điểm đã lưu để khôi
+Khi chấm test, script đối chiếu lại validation, ghi trạng thái `started` vào `runs/a5/ledger/resnet18.jsonl`, rồi mới đọc ảnh
+test. Một lượt đã ghi `started` sẽ chặn lượt test kế tiếp, kể cả khi bị gián đoạn. Nhật ký chỉ nằm trên máy đã chấm, nên script
+còn từ chối khi thấy bản ghi kết quả đã commit. Nhờ vậy bản clone trên máy khác cũng bị chặn. Nếu file `predictions_test.csv` đã được ghi đủ, dùng điểm đã lưu để khôi
 phục báo cáo. Bảng A5 trình bày riêng metric ở ngưỡng đã chốt và recall tại FPR cố định.

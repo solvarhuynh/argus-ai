@@ -65,5 +65,6 @@ cùng Dice/IoU tổng thể. [Kế hoạch A6–A8](../team-plan.md#4-thành-vi�
   `runs/a5/ledger/resnet18.jsonl`.
 - Chạy CPU với PyTorch `2.5.1+cu124`. Từ lúc ghi nhật ký bắt đầu chấm test đến lúc ghi xong báo cáo mất khoảng
   44 giây. Bản ghi giữ `git_dirty: true` vì script A5 chưa được commit khi chấm.
-  SHA-256 của script đã chạy là `2f93c935bd47b32271c19721a875818945bb21a30d816b45edc3a390214919c6`.
+  SHA-256 của script đã chạy là `2f93c935bd47b32271c19721a875818945bb21a30d816b45edc3a390214919c6`, đúng bằng bản ở commit
+  `cc81e03`. Script được sửa sau đó để chặn cả bản clone trên máy khác, phần tính điểm không đổi.
 - Nhật ký đã có trạng thái `completed`. Giữ nguyên checkpoint và ngưỡng sau khi xem test.
