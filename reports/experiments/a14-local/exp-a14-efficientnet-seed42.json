@@ -1,0 +1,355 @@
+{
+  "config": {
+    "data": {
+      "augmentation": {
+        "color_jitter": 0.0,
+        "hflip": false,
+        "rotation_degrees": 0.0
+      },
+      "canvas": [
+        448,
+        160
+      ],
+      "num_workers": 0
+    },
+    "eval": {
+      "bootstrap_n": 1000,
+      "checkpoint_metric": "average_precision",
+      "recall_target": 0.95,
+      "threshold_policy": "max_f1"
+    },
+    "experiment": "A14-efficientnet",
+    "model": {
+      "dropout": 0.0,
+      "gradient_checkpointing": true,
+      "license": "apache-2.0",
+      "name": "efficientnet",
+      "pretrained": true,
+      "revision": "ee38fe1c4e8ca084db9b6ec22c3d6a7d02990704",
+      "weight_source": "timm/efficientnetv2_rw_s.ra2_in1k"
+    },
+    "output": {
+      "run_dir": "runs"
+    },
+    "seed": 42,
+    "train": {
+      "amp": false,
+      "batch_size": 16,
+      "epochs": 20,
+      "grad_clip": 1.0,
+      "lr": 0.0003,
+      "optimizer": "adamw",
+      "patience": 5,
+      "pos_weight": "none",
+      "scheduler": "cosine",
+      "weight_decay": 0.0001
+    }
+  },
+  "config_fingerprint": "71793fd7f8eaf9046878088611c87b0190ebbbbd85c692e77d3eb6552f2af7ae",
+  "environment": {
+    "cuda": true,
+    "device": "cuda",
+    "duration_s": 1648.843434481998,
+    "peak_gpu_memory_gb": 0.85272576,
+    "platform": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+    "python": "3.12.15",
+    "torch": "2.5.1+cu124"
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "epoch_seconds": 149.2950859769917,
+      "lr": 0.0003,
+      "peak_gpu_memory_gb": 0.85272576,
+      "train_loss": 0.3013427536167604,
+      "val_average_precision": 0.49368681357154126,
+      "val_loss": 2548.328867707207,
+      "val_roc_auc": 0.7036525343234609
+    },
+    {
+      "epoch": 2,
+      "epoch_seconds": 147.83600065899373,
+      "lr": 0.00029815325108927063,
+      "peak_gpu_memory_gb": 0.85272576,
+      "train_loss": 0.08005139071701131,
+      "val_average_precision": 0.551025662839238,
+      "val_loss": 9156.52992682331,
+      "val_roc_auc": 0.7113375356186857
+    },
+    {
+      "epoch": 3,
+      "epoch_seconds": 148.26587761098926,
+      "lr": 0.00029265847744427303,
+      "peak_gpu_memory_gb": 0.85272576,
+      "train_loss": 0.052310581312372414,
+      "val_average_precision": 0.7162274479007226,
+      "val_loss": 12.77510830387704,
+      "val_roc_auc": 0.8325705897590882
+    },
+    {
+      "epoch": 4,
+      "epoch_seconds": 149.08996372300317,
+      "lr": 0.0002836509786282552,
+      "peak_gpu_memory_gb": 0.85272576,
+      "train_loss": 0.05357816833382779,
+      "val_average_precision": 0.713714910420453,
+      "val_loss": 1.6363416285908639,
+      "val_roc_auc": 0.8137466540022451
+    },
+    {
+      "epoch": 5,
+      "epoch_seconds": 148.98218999399978,
+      "lr": 0.0002713525491562421,
+      "peak_gpu_memory_gb": 0.85272576,
+      "train_loss": 0.01539613818043257,
+      "val_average_precision": 0.722125793544479,
+      "val_loss": 53.64870465105454,
+      "val_roc_auc": 0.8225541835765477
+    },
+    {
+      "epoch": 6,
+      "epoch_seconds": 147.05408721500135,
+      "lr": 0.0002560660171779821,
+      "peak_gpu_memory_gb": 0.85272576,
+      "train_loss": 0.01904027732341527,
+      "val_average_precision": 0.7630302582675526,
+      "val_loss": 0.654903331242432,
+      "val_roc_auc": 0.9044987479492271
+    },
+    {
+      "epoch": 7,
+      "epoch_seconds": 149.10478850800428,
+      "lr": 0.000238167787843871,
+      "peak_gpu_memory_gb": 0.85272576,
+      "train_loss": 0.002713683515142332,
+      "val_average_precision": 0.7394153908744088,
+      "val_loss": 2.6349862039896887,
+      "val_roc_auc": 0.872981607805889
+    },
+    {
+      "epoch": 8,
+      "epoch_seconds": 149.07610239699716,
+      "lr": 0.00021809857496093204,
+      "peak_gpu_memory_gb": 0.85272576,
+      "train_loss": 0.002070523074392116,
+      "val_average_precision": 0.7283754767342107,
+      "val_loss": 176.10046626052042,
+      "val_roc_auc": 0.893877903462568
+    },
+    {
+      "epoch": 9,
+      "epoch_seconds": 149.5279683819972,
+      "lr": 0.00019635254915624216,
+      "peak_gpu_memory_gb": 0.85272576,
+      "train_loss": 0.006669854141240596,
+      "val_average_precision": 0.7184152577153159,
+      "val_loss": 8.318365465431167,
+      "val_roc_auc": 0.8394784560918747
+    },
+    {
+      "epoch": 10,
+      "epoch_seconds": 149.1518351889972,
+      "lr": 0.00017346516975603468,
+      "peak_gpu_memory_gb": 0.85272576,
+      "train_loss": 0.0027172748227201997,
+      "val_average_precision": 0.7440832657660472,
+      "val_loss": 16.196844843156104,
+      "val_roc_auc": 0.8568776444175805
+    },
+    {
+      "epoch": 11,
+      "epoch_seconds": 149.1205324749899,
+      "lr": 0.00015000000000000001,
+      "peak_gpu_memory_gb": 0.85272576,
+      "train_loss": 0.000852952936448807,
+      "val_average_precision": 0.676696007835092,
+      "val_loss": 2.652343702597726,
+      "val_roc_auc": 0.8485450306536568
+    }
+  ],
+  "source": {
+    "data_root": "data/raw/KolektorSDD2",
+    "execution": "local A14 experiment runner",
+    "git_commit": "b49d0a840922477cc65fd9a748e9a356f14920c3",
+    "git_dirty": false,
+    "manifest": "data/manifests/dataset_manifest.jsonl",
+    "runner_sha256": "42d197e828e03a411d388b490c4fb904356eff91353200bd97f90776513129bc",
+    "split_counts": {
+      "test": {
+        "defect_free": 894,
+        "defect_rate": 0.10956175298804781,
+        "defective": 110,
+        "images": 1004
+      },
+      "train": {
+        "defect_free": 1772,
+        "defect_rate": 0.10550227158001009,
+        "defective": 209,
+        "images": 1981
+      },
+      "val": {
+        "defect_free": 313,
+        "defect_rate": 0.10571428571428572,
+        "defective": 37,
+        "images": 350
+      }
+    },
+    "split_files_sha256": {
+      "test.txt": "38857081d5037add4ed54281b4a2ee97b98010cfdd0c0183d32fa1576b1db93b",
+      "train.txt": "7c5324a60f2d9805ea8a7d49a1db02028e38eea8f71770011a3f659649f34a06",
+      "val.txt": "37d96f074db00ba99d5a8158f3f22fb6daacc1aabf33f64725767d81b071e716"
+    },
+    "split_seed": 42,
+    "splits_dir": "data/splits",
+    "timm": "1.0.22",
+    "transformers": "4.57.3"
+  },
+  "summary": {
+    "data": {
+      "augmentation": {
+        "color_jitter": 0.0,
+        "hflip": false,
+        "rotation_degrees": 0.0
+      },
+      "canvas": [
+        448,
+        160
+      ],
+      "manifest": "data/manifests/dataset_manifest.jsonl",
+      "train_positives": 209,
+      "train_prevalence": 0.10550227158001009,
+      "train_samples": 1981,
+      "val_positives": 37,
+      "val_prevalence": 0.10571428571428572,
+      "val_samples": 350
+    },
+    "experiment": "A14-efficientnet",
+    "model": "efficientnet",
+    "pos_weight": null,
+    "pretrained": true,
+    "run_dir": "runs/a14-local/full/efficientnet-seed42-retry1",
+    "seed": 42,
+    "training": {
+      "best_epoch": 6,
+      "duration_s": 1648.843434481998,
+      "epochs": 11,
+      "parameters": 22150089,
+      "peak_gpu_memory_gb": 0.85272576
+    },
+    "validation": {
+      "at_threshold": {
+        "balanced_accuracy": 0.8060184785424402,
+        "f1": 0.7301587301587302,
+        "false_accept_rate": 0.3783783783783784,
+        "false_reject_rate": 0.009584664536741214,
+        "fn": 14,
+        "fp": 3,
+        "precision": 0.8846153846153846,
+        "recall": 0.6216216216216216,
+        "specificity": 0.9904153354632588,
+        "threshold": 0.796648383140564,
+        "tn": 310,
+        "tp": 23
+      },
+      "average_precision": 0.7630302582675526,
+      "bootstrap_ci_95": {
+        "average_precision": [
+          0.6426545306794711,
+          0.8754661084774837
+        ],
+        "f1": [
+          0.588184584178499,
+          0.8405797101449276
+        ],
+        "recall": [
+          0.45714285714285713,
+          0.7837837837837838
+        ],
+        "recall_at_fpr_1pct": [
+          0.4374599358974359,
+          0.7742137096774193
+        ],
+        "recall_at_fpr_5pct": [
+          0.5106382978723404,
+          0.8333333333333334
+        ],
+        "roc_auc": [
+          0.8414200684055944,
+          0.9585858720506087
+        ],
+        "specificity": [
+          0.9775641025641025,
+          1.0
+        ]
+      },
+      "n": 350,
+      "negatives": 313,
+      "positives": 37,
+      "prevalence": 0.10571428571428572,
+      "recall_at_fpr_1pct": 0.6216216216216216,
+      "recall_at_fpr_5pct": 0.6756756756756757,
+      "roc_auc": 0.9044987479492271,
+      "threshold_alternatives": {
+        "max_f1": {
+          "at_threshold": {
+            "balanced_accuracy": 0.8060184785424402,
+            "f1": 0.7301587301587302,
+            "false_accept_rate": 0.3783783783783784,
+            "false_reject_rate": 0.009584664536741214,
+            "fn": 14,
+            "fp": 3,
+            "precision": 0.8846153846153846,
+            "recall": 0.6216216216216216,
+            "specificity": 0.9904153354632588,
+            "threshold": 0.796648383140564,
+            "tn": 310,
+            "tp": 23
+          },
+          "selection": {
+            "f1": 0.7301587301587302,
+            "feasible": true,
+            "policy": "max_f1",
+            "recall": 0.6216216216216216,
+            "recall_target": null,
+            "specificity": 0.9904153354632588,
+            "threshold": 0.796648383140564
+          }
+        },
+        "recall_floor": {
+          "at_threshold": {
+            "balanced_accuracy": 0.6797772213107677,
+            "f1": 0.27169811320754716,
+            "false_accept_rate": 0.02702702702702703,
+            "false_reject_rate": 0.6134185303514377,
+            "fn": 1,
+            "fp": 192,
+            "precision": 0.15789473684210525,
+            "recall": 0.972972972972973,
+            "specificity": 0.3865814696485623,
+            "threshold": 6.794800724678474e-13,
+            "tn": 121,
+            "tp": 36
+          },
+          "selection": {
+            "f1": 0.27169811320754716,
+            "feasible": true,
+            "policy": "recall_floor",
+            "recall": 0.972972972972973,
+            "recall_target": 0.95,
+            "specificity": 0.3865814696485623,
+            "threshold": 6.794800724678474e-13
+          }
+        }
+      },
+      "threshold_selection": {
+        "f1": 0.7301587301587302,
+        "feasible": true,
+        "policy": "max_f1",
+        "recall": 0.6216216216216216,
+        "recall_target": null,
+        "specificity": 0.9904153354632588,
+        "threshold": 0.796648383140564
+      }
+    }
+  }
+}
