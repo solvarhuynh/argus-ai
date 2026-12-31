@@ -127,3 +127,23 @@ cho mỗi seed. Đây là phân tích chẩn đoán trên cùng validation.
 
 - Ma trận 15 lượt và quyết định A14 đã hoàn tất. Runner A14, `timm` và các backbone thử nghiệm đang được dùng cục bộ trong
   `runs/a14-local/`. Phần tích hợp vào pipeline của repo còn mở theo [kế hoạch nhóm](../team-plan.md).
+- A5 đọc checkpoint, ngưỡng và hash đã đóng băng từ [cấu hình đánh giá](../../configs/a5_evaluation.yaml).
+
+## Chạy thử A5 trên validation
+
+Lượt chấm chính thức đã hoàn tất. Xem [kết quả A5](m2-test-evaluation.md) trước khi dùng chế độ test.
+
+Chạy từ thư mục gốc repo với môi trường Python đã kích hoạt.
+
+```bash
+python scripts/evaluate_classifier.py --split val --run-dir runs/a5/val-review-nghia
+```
+
+Chọn một thư mục đầu ra mới cho mỗi lượt thử. Script chạy ResNet-18 trên CPU, đối chiếu từng quyết định PASS/FAIL với dự
+đoán validation đã lưu ở A14, rồi ghi `predictions_val.csv`, `metrics.json` và `report.md`.
+
+Sau khi Nghĩa review script và hai người thống nhất máy giữ nhật ký, dùng `--split test` với thư mục đầu ra mới cho lượt
+chính thức. Script đối chiếu lại validation, ghi trạng thái `started` vào `runs/a5/ledger/resnet18.jsonl`, rồi mới đọc ảnh
+test. Nhật ký áp dụng cho cùng thư mục repo, nên giữ nguyên nhật ký cùng kết quả nếu chuyển máy. Một lượt đã ghi `started`
+sẽ chặn lượt test kế tiếp, kể cả khi bị gián đoạn. Nếu file `predictions_test.csv` đã được ghi đủ, dùng điểm đã lưu để khôi
+phục báo cáo. Bảng A5 trình bày riêng metric ở ngưỡng đã chốt và recall tại FPR cố định.

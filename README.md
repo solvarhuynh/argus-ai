@@ -29,7 +29,7 @@ An actual training sample and its ground truth annotation, not model predictions
 
 Rebuild the figure with `python scripts/visualize_workflow.py`.
 
-**Status: M1 complete (dataset audit). M2 backbone comparison completed on validation. ResNet-18 was selected for the A5 test evaluation.**
+**Status: M1 complete (dataset audit). M2 test evaluation completed with one frozen ResNet-18 checkpoint. Test AP was 0.928, F1 was 0.813, and recall at FPR ≤ 5% was 0.909. The last two metrics were below the 0.95 targets.**
 
 ## What exists today
 
@@ -40,7 +40,7 @@ Rebuild the figure with `python scripts/visualize_workflow.py`.
 | Audit findings | 0 corrupt files, 2 accidental duplicate files, no train/test leakage detected |
 | Splits | fit 1,981 / val 350 / test 1,004 (validation carved from train only) |
 | Tests | 90 passing, synthetic fixtures only |
-| Classification | [Baseline experiments](docs/milestones/m2-first-runs.md) and [backbone comparison](docs/milestones/m2-backbone-comparison.md) |
+| Classification | [Baseline experiments](docs/milestones/m2-first-runs.md), [backbone comparison](docs/milestones/m2-backbone-comparison.md), and [one-time test evaluation](docs/milestones/m2-test-evaluation.md) |
 
 Read [`reports/dataset-audit.md`](reports/dataset-audit.md) for the measured numbers and
 [`docs/milestones/m2-classification.md`](docs/milestones/m2-classification.md) for the M2 pipeline.
@@ -132,7 +132,7 @@ argus-ai/
 | milestone | scope | status |
 |---|---|---|
 | M1 | setup, spec, dataset audit, splits | done |
-| M2 | binary PASS/FAIL classification baselines | backbone selected on validation, A5 test evaluation pending |
+| M2 | binary PASS/FAIL classification baselines | test evaluation complete, [quality targets below goal](docs/milestones/m2-test-evaluation.md) |
 | M3 | defect segmentation (localization) | planned |
 | M4 | document retrieval for QC manuals: BM25, dense, hybrid, reranking | planned |
 | M5 | Vietnamese chatbot on a fine-tuned, self-hosted LLM: citations, tools, reports | planned |

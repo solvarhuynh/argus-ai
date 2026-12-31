@@ -14,11 +14,14 @@ mà không nhìn đáp án.
 | A14 | đã chạy đủ 15 lượt và thống nhất với Nghĩa cấu hình dùng cho A5. Runner và các backbone thử nghiệm vẫn ở `runs/a14-local/` |
 | T0.1 `InspectionResult` | chưa làm, cần xong trước A12 và A15 |
 | T0.2 thiết lập chung | có mẫu PR và CI; chưa khóa `main`, chưa đặt ngân sách Modal |
-| A5 | đã chốt checkpoint và ngưỡng trên validation, bước tiếp theo là chuẩn bị script chấm test |
+| A5 | đã chấm test một lần với checkpoint và ngưỡng đã chốt. [Báo cáo A5](milestones/m2-test-evaluation.md) |
 
 **Cấu hình đã chốt cho A5:** ResNet-18 pretrained ImageNet, canvas 448×160, batch train 16. A14 đo AP `0,930 ± 0,034`
 và recall tại FPR ≤ 5% `0,928 ± 0,041` qua 3 seed. Checkpoint được chọn là **seed 43, epoch 12**. Ở ngưỡng đã chốt, nó bắt
 **36/37 ảnh lỗi** và báo nhầm **13/313 ảnh tốt** trên validation. [Báo cáo A14](milestones/m2-backbone-comparison.md)
+
+**Trên test A5**, cùng checkpoint và ngưỡng bắt **100/110 ảnh lỗi** và báo nhầm **36/894 ảnh tốt**. F1 là **0,813**
+và recall tại FPR ≤ 5% là **0,909**, đều thấp hơn mục tiêu 0,95. [Báo cáo A5](milestones/m2-test-evaluation.md)
 
 ## 1. Hiểu dự án trong 2 phút
 
@@ -410,6 +413,31 @@ ngưỡng cùng checkpoint trước A5. Các số đếm trên lấy từ dự �
 Muốn tìm ngưỡng tốt nhất ở 3% thì quét lại điểm trên validation với giới hạn 9 ca.
 </details>
 
+### Recall trên validation đạt 95% thì test có đạt không?
+
+_2026-12-31 · A5 · [bảng validation/test và bản ghi](milestones/m2-test-evaluation.md)_
+
+**Trả lời ngắn.** Validation dùng để chọn checkpoint và ngưỡng. Test đo kết quả của lựa chọn đó trên ảnh để dành, nên cùng
+một model và ngưỡng có thể cho recall khác nhau giữa hai tập.
+
+**Ví dụ tính tay.** Giả sử có 20 ảnh lỗi trong mỗi tập. Bắt 19 ảnh trên validation thì recall là `19/20 = 95%`. Nếu cùng
+ngưỡng chỉ bắt 18 ảnh trên test, recall còn `18/20 = 90%`. Mỗi ảnh bị bỏ sót thêm làm recall giảm 5 điểm phần trăm.
+
+**Trong dự án.** Checkpoint ResNet-18 seed 43, epoch 12 bắt 36/37 ảnh lỗi trên validation (97,3%). A5 giữ đúng checkpoint
+và ngưỡng, bắt được 100/110 ảnh lỗi trên test (90,9%). FPR trên test là 4,03%, còn F1 là 0,813. Tức là model vẫn dưới mức
+báo nhầm 5%, nhưng hai mục tiêu chất lượng 0,95 chưa đạt. Trong 10 ca bỏ sót, 5 ca thuộc nhóm vết nhỏ, nhóm này chỉ có
+15 ảnh. Đó là dấu hiệu để đặt câu hỏi cho phần phân vùng, và cần xác nhận lại trên validation của thử nghiệm sau.
+
+**Dễ nhầm.** Chỉ số recall tại FPR ≤ 5% đo khả năng xếp hạng trên từng tập. Còn recall tại ngưỡng đã chốt đo đúng
+quyết định PASS/FAIL sẽ dùng. A5 ghi cả hai. Script xác minh checkpoint, đối chiếu validation và ghi nhật ký trước khi đọc ảnh
+test. Bài kiểm tra bằng dữ liệu tổng hợp xác nhận lượt chấm thứ hai bị chặn ngay cả khi lượt đầu dừng giữa chừng.
+
+<details><summary>Tự thử: Để đạt recall ít nhất 95% trên 110 ảnh lỗi, cần bắt thêm bao nhiêu ảnh so với A5?</summary>
+
+`110 × 0,95 = 104,5`. Vì số ảnh là số nguyên nên phải bắt ít nhất 105 ảnh, tức thêm **5 ảnh** so với 100 ảnh đã bắt.
+Con số này chỉ giúp đọc kết quả. Lượt A5 vẫn giữ ngưỡng đã đóng băng.
+</details>
+
 ## 6. Tự kiểm tra kiểu phỏng vấn
 
 Trả lời thành tiếng trước, rồi mới mở đáp án.
@@ -486,7 +514,7 @@ chỉnh cho ảnh to, nên chưa thể loại hẳn hướng này.
 ## 7. Tiến độ của mình
 
 Chỉ đánh dấu khi đã review và **giảng lại được**. A1–A4 đã có code và kết quả. A14 đã chốt kết quả với Nghĩa, phần bàn giao
-runner và backbone vào repo còn mở. A5 đã có checkpoint và ngưỡng, bước kế tiếp là viết và kiểm tra script chấm.
+runner và backbone vào repo còn mở. A5 đã có kết quả test và bài kiểm tra tự động chặn lượt chấm thứ hai, sẵn sàng để review báo cáo.
 
 - [ ] Đợt 0: T0.1 · T0.2
 - [ ] Đợt 1: A1 · A2 · A3

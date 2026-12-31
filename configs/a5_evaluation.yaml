@@ -1,0 +1,16 @@
+# Hoàng and Nghĩa froze this configuration on validation before A5.
+checkpoint: runs/a14-local/full/resnet160-seed43/best.pt
+checkpoint_sha256: 4e617b9098dec3f9d3d7be9279b7cb59159712518a74ea4a6c68ea369222bc42
+threshold: 0.00031015597051009536
+reference_validation: runs/a14-local/full/resnet160-seed43/predictions_val.csv
+reference_validation_sha256: 3d5eac8cef1196173bc89b13e4d5767b840ac5bc17b2b05e3a350d348b2b53ad
+manifest_sha256: 94dbe5f7a71633388721cbe4453d827f85d6755e4f173a845322618de4750288
+splits:
+  val:
+    sha256: 37d96f074db00ba99d5a8158f3f22fb6daacc1aabf33f64725767d81b071e716
+    images: 350
+    defective: 37
+  test:
+    sha256: 38857081d5037add4ed54281b4a2ee97b98010cfdd0c0183d32fa1576b1db93b
+    images: 1004
+    defective: 110
