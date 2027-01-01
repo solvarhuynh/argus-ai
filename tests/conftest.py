@@ -117,7 +117,7 @@ SYNTHETIC_TRAIN_IDS = [
 
 @pytest.fixture
 def tiny_classification_data(tmp_path):
-    """Miniature classification dataset: manifest + split id-lists + PNG images.
+    """Miniature dataset with a manifest, split ID lists, images and masks.
 
     Defective panels contain a bright square on dark noise so a small CNN can
     actually learn them in a handful of CPU epochs. Sizes vary to exercise the
@@ -143,19 +143,22 @@ def tiny_classification_data(tmp_path):
             width = 30 + index % 5
             height = 92 + index % 9
             pixels = rng.integers(40, 60, (height, width, 3), dtype=np.uint8)
+            mask = np.zeros((height, width), dtype=np.uint8)
             if label:
                 pixels[height // 2 - 6 : height // 2 + 6, width // 2 - 3 : width // 2 + 3] = 230
+                mask[height // 2 - 6 : height // 2 + 6, width // 2 - 3 : width // 2 + 3] = 255
             Image.fromarray(pixels, mode="RGB").save(images_dir / f"{sample_id}.png")
+            Image.fromarray(mask).save(images_dir / f"{sample_id}_GT.png")
             rows.append(
                 {
                     "sample_id": sample_id,
                     "split": "test" if subset == "test" else "train",
                     "image_path": f"images/{sample_id}.png",
-                    "mask_path": "",
+                    "mask_path": f"images/{sample_id}_GT.png",
                     "width": width,
                     "height": height,
                     "label": label,
-                    "defect_area_px": 144 if label else 0,
+                    "defect_area_px": int(np.count_nonzero(mask)),
                 }
             )
             ids_by_subset[subset].append(sample_id)

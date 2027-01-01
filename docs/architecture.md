@@ -76,7 +76,7 @@ việc kiểm tra ảnh vẫn tiếp tục.
 | Phân loại | `src/indvis/vision/` | đã so backbone và chấm test một lần, chưa đạt mục tiêu 0,95 (M2) |
 | Metric phân loại | `src/indvis/evaluation/` | xong |
 | Train trên Modal | `modal_apps/train_classifier.py` | đã viết, chưa chạy từ xa |
-| Phân vùng | `src/indvis/vision/` | planned (M3) |
+| Phân vùng | `src/indvis/vision/segmentation_data.py` | đã có dữ liệu ảnh–mask (A6), model thuộc A8 |
 | Tra cứu tài liệu | `src/indvis/rag/` | planned (M4) |
 | LLM, fine-tune, chatbot | `src/indvis/llm/`, `modal_apps/train_llm.py` | planned (M5) |
 | Camera mô phỏng, hàng đợi, worker | `src/indvis/streaming/` | planned (M6) |
