@@ -6,24 +6,22 @@ Hoàng ghi, Nghĩa học ké. Kế hoạch chính thức nằm ở [team-plan.md
 **Cách dùng:** trước khi làm task thì đọc mục 3 của task đó. Làm xong thì ghi một bài vào phần 5 theo `AGENTS.md` mục D và thử trả lời phần 6
 mà không nhìn đáp án.
 
-## Đang ở đâu (30/12/2026)
+## Đang ở đâu (31/12/2026)
 
 | việc | tình trạng |
 |---|---|
 | A1, A2, A3, A4 | code và kết quả đã xong, **chờ Nghĩa review và mình giảng lại** |
+| A14 | đã chạy đủ 15 lượt và thống nhất với Nghĩa cấu hình dùng cho A5. Runner và các backbone thử nghiệm vẫn ở `runs/a14-local/` |
 | T0.1 `InspectionResult` | chưa làm, cần xong trước A12 và A15 |
 | T0.2 thiết lập chung | có mẫu PR và CI; chưa khóa `main`, chưa đặt ngân sách Modal |
-| tiếp theo | A14: so ResNet-18 với model khác |
+| A5 | đã chấm test một lần với checkpoint và ngưỡng đã chốt. [Báo cáo A5](milestones/m2-test-evaluation.md) |
 
-**Model tốt nhất hiện tại: thí nghiệm A2** (ResNet-18 học sẵn, ảnh 448×160). Trên val, trung bình 3 seed:
+**Cấu hình đã chốt cho A5:** ResNet-18 pretrained ImageNet, canvas 448×160, batch train 16. A14 đo AP `0,930 ± 0,034`
+và recall tại FPR ≤ 5% `0,928 ± 0,041` qua 3 seed. Checkpoint được chọn là **seed 43, epoch 12**. Ở ngưỡng đã chốt, nó bắt
+**36/37 ảnh lỗi** và báo nhầm **13/313 ảnh tốt** trên validation. [Báo cáo A14](milestones/m2-backbone-comparison.md)
 
-| | A2 đạt | mục tiêu (tính trên test) |
-|---|---|---|
-| AP | 0,924 | không đặt |
-| F1 | 0,879 | 0,95 |
-| recall khi loại nhầm tối đa 5% hàng tốt | 0,919 (khoảng 34/37 ảnh lỗi) | 0,95 |
-
-Điểm yếu: hay bỏ sót vết quá nhỏ hoặc quá mờ. Tập test chưa được mở.
+**Trên test A5**, cùng checkpoint và ngưỡng bắt **100/110 ảnh lỗi** và báo nhầm **36/894 ảnh tốt**. F1 là **0,813**
+và recall tại FPR ≤ 5% là **0,909**, đều thấp hơn mục tiêu 0,95. [Báo cáo A5](milestones/m2-test-evaluation.md)
 
 ## 1. Hiểu dự án trong 2 phút
 
@@ -202,10 +200,19 @@ này công bằng hơn F1, vì mọi model chịu cùng một mức loại nhầ
 - Dễ sai: các ảnh **trùng điểm** phải vào hoặc ra cùng nhau, không được tách ra để lấy điểm đẹp.
 - Dễ sai: không ngưỡng nào đạt thì recall là 0, không phải báo lỗi.
 
-**A2. Lần train đầu tiên.** Mục tiêu là chứng minh đường chạy thông, chưa phải điểm cao.
-- Chạy thử 1 epoch với 64 ảnh trước, rồi mới chạy đủ.
-- Đọc biểu đồ: train loss giảm mà val loss tăng thì nghi overfit. Cả hai không giảm thì nghi learning rate hoặc nhãn.
-- Commit trước khi chạy. Run có `git_dirty: true` không được tính là kết quả chính thức.
+**A2. Lần train GPU đầu tiên.** Mục tiêu của task là kiểm tra toàn bộ đường chạy, từ nạp ảnh đến lưu checkpoint và ghi kết quả
+validation. Thí nghiệm dùng ResNet-18 đã học sẵn trên ImageNet, seed 42.
+
+- **Chạy thử trên máy cá nhân.** Hoàng chạy 1 epoch trên GTX 1650 với 64 ảnh train và 64 ảnh validation. Lượt thử này (*smoke test*)
+  xác nhận pipeline nạp được dữ liệu, cập nhật trọng số trên GPU, chấm validation và ghi kết quả. Mẫu nhỏ giúp phát hiện lỗi sớm
+  trước khi chạy toàn bộ dữ liệu.
+- **Chạy đủ trên cùng GPU.** Lượt chính dùng 1.981 ảnh train và 350 ảnh validation. Sau 10 epoch, checkpoint được chọn ở epoch 5
+  theo AP trên validation, đạt **0,918**. Lượt chạy mất khoảng **14 phút**, với mức dùng bộ nhớ GPU đỉnh được ghi là **0,78 GB**.
+  Khi giảng lại, mở [bản ghi seed 42](../reports/experiments/exp-a2-resnet18-seed42.json) để chỉ ra commit `c3837c1`,
+  `git_dirty: false`, thời gian, bộ nhớ GPU và epoch được chọn. Commit sạch giúp truy lại đúng code đã chạy.
+- **Phần Modal còn mở.** Lượt local xác nhận pipeline train trên GPU. Theo [kế hoạch nhóm](team-plan.md), phần Modal còn cần kiểm
+  tra dữ liệu trên volume (ổ lưu trữ của Modal) bằng `check_data`, chạy thử một lượt ngắn, rồi chạy đủ với seed 42 trong container.
+  Xem [báo cáo lượt chạy](milestones/m2-first-runs.md) và [quy trình Modal](milestones/m2-classification.md).
 
 **A3. So sánh A0–A4.** Mỗi thí nghiệm trả lời một câu hỏi:
 
@@ -382,6 +389,55 @@ chạy nhanh hơn; learning rate chưa chỉnh cho ảnh to nên chưa loại h�
 
 **Lần sau:** với mỗi giả thuyết, đếm cả ca đúng lẫn ca sai. Ghi quy tắc quyết định trước khi train để không chọn kết quả theo ý mình.
 
+### AP cao nhất có phải là checkpoint phù hợp nhất?
+
+_2026-12-31 · A14 và chuẩn bị A5 · [báo cáo và số liệu](milestones/m2-backbone-comparison.md)_
+
+**Trả lời ngắn.** AP (Average Precision) đo chất lượng xếp hạng qua nhiều ngưỡng. Nếu yêu cầu là bắt nhiều lỗi nhất trong
+giới hạn báo nhầm 5% thì phải xem số lỗi bắt được ngay trong giới hạn đó. Hai cách có thể chọn hai checkpoint khác nhau.
+
+**Ví dụ tính tay.** Giả sử có 20 ảnh tốt và 5 ảnh lỗi. Giới hạn 5% cho phép báo nhầm `20 × 0,05 = 1` ảnh tốt. Nếu hai
+checkpoint đều báo nhầm 1 ảnh, checkpoint bắt được 4/5 lỗi có recall 80%, cao hơn checkpoint bắt được 3/5 lỗi với recall 60%.
+
+**Trong dự án.** Validation có 313 ảnh tốt nên giới hạn 5% cho phép báo nhầm tối đa 15 ảnh. Với ResNet-18 ở 448×160,
+seed 42 có AP 0,952 và bắt được 34/37 lỗi với 11 báo nhầm. Seed 43 có AP 0,947, bắt được 36/37 lỗi với 13 báo nhầm. Cả hai
+nằm trong giới hạn, nên Hoàng và Nghĩa chọn seed 43 để ưu tiên giảm bỏ sót.
+
+**Dễ nhầm.** Chọn seed xong vẫn phải chốt ngưỡng riêng. Trên seed 43, ngưỡng tối đa F1 bắt 35 lỗi và báo nhầm 6 ảnh tốt.
+Ngưỡng theo giới hạn FPR bắt thêm 1 lỗi và báo nhầm thêm 7 ảnh tốt. Nhóm chấp nhận đánh đổi đó và ghi nguyên giá trị
+ngưỡng cùng checkpoint trước A5. Các số đếm trên lấy từ dự đoán validation, nên cần A5 để biết kết quả trên ảnh test.
+
+<details><summary>Tự thử: Nếu chỉ cho báo nhầm tối đa 3% ảnh tốt, hai ngưỡng đã đo của seed 43 cho phép dùng ngưỡng nào?</summary>
+
+3% của 313 là 9,39, nên được báo nhầm tối đa 9 ảnh. Trong hai ngưỡng đã đo, ngưỡng tối đa F1 có 6 ca báo nhầm nên đạt giới hạn.
+Muốn tìm ngưỡng tốt nhất ở 3% thì quét lại điểm trên validation với giới hạn 9 ca.
+</details>
+
+### Recall trên validation đạt 95% thì test có đạt không?
+
+_2026-12-31 · A5 · [bảng validation/test và bản ghi](milestones/m2-test-evaluation.md)_
+
+**Trả lời ngắn.** Validation dùng để chọn checkpoint và ngưỡng. Test đo kết quả của lựa chọn đó trên ảnh để dành, nên cùng
+một model và ngưỡng có thể cho recall khác nhau giữa hai tập.
+
+**Ví dụ tính tay.** Giả sử có 20 ảnh lỗi trong mỗi tập. Bắt 19 ảnh trên validation thì recall là `19/20 = 95%`. Nếu cùng
+ngưỡng chỉ bắt 18 ảnh trên test, recall còn `18/20 = 90%`. Mỗi ảnh bị bỏ sót thêm làm recall giảm 5 điểm phần trăm.
+
+**Trong dự án.** Checkpoint ResNet-18 seed 43, epoch 12 bắt 36/37 ảnh lỗi trên validation (97,3%). A5 giữ đúng checkpoint
+và ngưỡng, bắt được 100/110 ảnh lỗi trên test (90,9%). FPR trên test là 4,03%, còn F1 là 0,813. Tức là model vẫn dưới mức
+báo nhầm 5%, nhưng hai mục tiêu chất lượng 0,95 chưa đạt. Trong 10 ca bỏ sót, 5 ca thuộc nhóm vết nhỏ, nhóm này chỉ có
+15 ảnh. Đó là dấu hiệu để đặt câu hỏi cho phần phân vùng, và cần xác nhận lại trên validation của thử nghiệm sau.
+
+**Dễ nhầm.** Chỉ số recall tại FPR ≤ 5% đo khả năng xếp hạng trên từng tập. Còn recall tại ngưỡng đã chốt đo đúng
+quyết định PASS/FAIL sẽ dùng. A5 ghi cả hai. Script xác minh checkpoint, đối chiếu validation và ghi nhật ký trước khi đọc ảnh
+test. Bài kiểm tra bằng dữ liệu tổng hợp xác nhận lượt chấm thứ hai bị chặn ngay cả khi lượt đầu dừng giữa chừng.
+
+<details><summary>Tự thử: Để đạt recall ít nhất 95% trên 110 ảnh lỗi, cần bắt thêm bao nhiêu ảnh so với A5?</summary>
+
+`110 × 0,95 = 104,5`. Vì số ảnh là số nguyên nên phải bắt ít nhất 105 ảnh, tức thêm **5 ảnh** so với 100 ảnh đã bắt.
+Con số này chỉ giúp đọc kết quả. Lượt A5 vẫn giữ ngưỡng đã đóng băng.
+</details>
+
 ## 6. Tự kiểm tra kiểu phỏng vấn
 
 Trả lời thành tiếng trước, rồi mới mở đáp án.
@@ -416,8 +472,8 @@ precision, và điểm số không còn đọc thẳng như xác suất được
 
 <details><summary>6. Vì sao dùng ResNet-18 mà không dùng model mới hơn?</summary>
 
-Đây là mốc so sánh, không phải lựa chọn cuối. Nó nhỏ, nhanh, hợp với 209 ảnh lỗi. Task A14 sẽ so với model mới trên cùng dữ
-liệu, rồi mới quyết định.
+ResNet-18 là mốc so sánh trong A14. Khi so cùng canvas, EfficientNetV2-S và hai cấu hình DINOv2 đều có recall thấp hơn ở
+FPR ≤ 5%. Hoàng và Nghĩa giữ ResNet-18 ở 448×160 để chấm A5. [Báo cáo A14](milestones/m2-backbone-comparison.md)
 </details>
 
 <details><summary>7. Worker sập giữa chừng thì ảnh có mất không?</summary>
@@ -457,7 +513,8 @@ chỉnh cho ảnh to, nên chưa thể loại hẳn hướng này.
 
 ## 7. Tiến độ của mình
 
-Chỉ đánh dấu khi đã review và **giảng lại được**. A1–A4 đã có code và kết quả, đang chờ hai bước này.
+Chỉ đánh dấu khi đã review và **giảng lại được**. A1–A4 đã có code và kết quả. A14 đã chốt kết quả với Nghĩa, phần bàn giao
+runner và backbone vào repo còn mở. A5 đã có kết quả test và bài kiểm tra tự động chặn lượt chấm thứ hai, sẵn sàng để review báo cáo.
 
 - [ ] Đợt 0: T0.1 · T0.2
 - [ ] Đợt 1: A1 · A2 · A3

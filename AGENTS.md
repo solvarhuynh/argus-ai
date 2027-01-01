@@ -161,10 +161,11 @@ Cụ thể trong repo này:
   - CI: 15 phút.
 
 - **Trạng thái hiện tại và thứ tự ưu tiên:**
-  - M1 xong. M2 đang làm: A0–A4 đã train một seed (seed 42), chỉ có kết quả validation; AP tốt nhất 0,918
-    (A2 ResNet-18). A2, A3, A4 chưa phân biệt được
-    ([`docs/milestones/m2-first-runs.md`](docs/milestones/m2-first-runs.md)). Tập test chưa được dùng;
-  - bước tiếp theo: chạy thêm seed, phân tích lỗi, so sánh backbone, rồi mới chấm test một lần;
+  - M1 xong. M2 đang chờ review: đã so backbone (A14) và chấm test một lần (A5) với ResNet-18. Trên test, F1 0,813 và
+    recall tại FPR ≤ 5% 0,909, đều dưới mục tiêu 0,95
+    ([`docs/milestones/m2-test-evaluation.md`](docs/milestones/m2-test-evaluation.md)). **Không chấm lại test, không chỉnh
+    model hay ngưỡng theo kết quả test**;
+  - bước tiếp theo: review M2, đưa runner A14 vào repo, chốt T0.1;
   - thứ tự đợt và task theo [`docs/team-plan.md`](docs/team-plan.md) §2. Thành viên A (Lê Minh Hoàng): thị giác,
     realtime, Telegram. Thành viên B (Huỳnh Trung Nghĩa): tra cứu, LLM, chatbot, giao diện;
   - quy trình nhóm: mỗi task một branch, không đẩy thẳng lên `main`, PR cần CI xanh và review;

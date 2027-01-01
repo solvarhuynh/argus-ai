@@ -18,6 +18,31 @@ from .transforms import build_transform
 ALLOWED_SPLITS = ("train", "val")
 
 
+def load_classification_sample(
+    root: Path, record: ManifestRecord, canvas: tuple[int, int], transform, check_image_size: bool = True,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Read an audited sample with the shared classification preprocessing."""
+    path = root / record.image_path
+    try:
+        with Image.open(path) as image:
+            image.load()
+            image = image.convert("RGB")
+            if check_image_size and image.size != (record.width, record.height):
+                raise ValueError(
+                    f"{record.sample_id}: image size {image.size} differs from the audited manifest "
+                    f"{(record.width, record.height)}; the dataset changed since the audit"
+                )
+            pixels = transform(image)
+    except FileNotFoundError as exc:
+        raise FileNotFoundError(f"image missing for sample {record.sample_id}: {path}") from exc
+
+    if pixels.shape != (3, *canvas):
+        raise RuntimeError(f"{record.sample_id}: transform produced {tuple(pixels.shape)}, expected {(3, *canvas)}")
+    if not torch.isfinite(pixels).all():
+        raise RuntimeError(f"{record.sample_id}: transform produced non-finite values")
+    return pixels, torch.tensor(float(record.label), dtype=torch.float32)
+
+
 class ClassificationDataset(Dataset):
     """(image, label) pairs resolved through the audited manifest."""
 
@@ -53,29 +78,7 @@ class ClassificationDataset(Dataset):
         return len(self.records)
 
     def __getitem__(self, index: int) -> tuple[torch.Tensor, torch.Tensor]:
-        record = self.records[index]
-        path = self.root / record.image_path
-        try:
-            with Image.open(path) as image:
-                image.load()
-                image = image.convert("RGB")
-                if self.check_image_size and image.size != (record.width, record.height):
-                    raise ValueError(
-                        f"{record.sample_id}: image size {image.size} differs from the audited manifest "
-                        f"{(record.width, record.height)}; the dataset changed since the audit"
-                    )
-                pixels = self.transform(image)
-        except FileNotFoundError as exc:
-            raise FileNotFoundError(f"image missing for sample {record.sample_id}: {path}") from exc
-
-        if pixels.shape != (3, self.canvas[0], self.canvas[1]):
-            raise RuntimeError(
-                f"{record.sample_id}: transform produced {tuple(pixels.shape)}, expected "
-                f"{(3, self.canvas[0], self.canvas[1])}"
-            )
-        if not torch.isfinite(pixels).all():
-            raise RuntimeError(f"{record.sample_id}: transform produced non-finite values")
-        return pixels, torch.tensor(float(record.label), dtype=torch.float32)
+        return load_classification_sample(self.root, self.records[index], self.canvas, self.transform, self.check_image_size)
 
 
 def _worker_init(worker_id: int) -> None:
