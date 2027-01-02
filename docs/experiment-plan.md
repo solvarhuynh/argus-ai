@@ -158,6 +158,20 @@ theo ảnh 1.000 lần với ngưỡng giữ nguyên.
 B0–B2 đã chạy ngày 2027-01-02, chưa lượt nào đạt đủ ba mục tiêu. B2 là baseline cho B3–B5.
 [Báo cáo A8](milestones/m3-segmentation-baseline.md).
 
+### Kết quả A9 và vòng xác nhận cấu hình cuối
+
+A9 đã chạy 12 lượt B2/B3/B4 và 3 lượt lật ngang trên Modal L4. Không lượt nào đạt cả ba mục tiêu trên validation.
+B5 chấm ngưỡng pixel theo quy tắc A7. Vòng cải tiến tiếp theo dùng A14 lọc ảnh theo ngưỡng A5 và train lại B2 trên
+canvas 640×256 với BCE + Dice, batch 2 ảnh lỗi và 6 ảnh tốt, lật ngang/dọc, thay đổi độ sáng và EMA.
+
+Seed 43 đạt Dice 0,649 ở bước 2.000 và 0,094 ở bước 8.000. Hai seed xác nhận 42 và 44 train đến bước 2.000 với
+lịch learning rate vẫn dài 8.000 bước. Cấu hình đề xuất lấy trung bình logit gốc từ ba checkpoint EMA bước 2.000
+và dùng ngưỡng ensemble −1,67. Trên 350 ảnh validation, cấu hình đạt Dice gộp 0,674, phát hiện 34/37 ảnh lỗi
+và khoanh nhầm 5/313 ảnh tốt. Sau khi khóa bộ lọc A14, ba checkpoint và ngưỡng, lượt test chính thức duy nhất đạt
+Dice gộp 0,756, phát hiện 96/110 ảnh lỗi (87,3%) và khoanh nhầm 17/894 ảnh tốt (1,9%).
+Tỷ lệ phát hiện còn thiếu 3 ảnh để đạt mốc 90%.
+[Báo cáo A9 và quy trình train lại](milestones/m3-segmentation-final.md).
+
 ### Quyết định cố định
 
 * Lỗi rất nhỏ: diện tích lỗi median ~1,5% panel, nhỏ nhất quan sát được 23 px. Pixel accuracy bị

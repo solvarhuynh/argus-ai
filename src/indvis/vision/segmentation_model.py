@@ -71,3 +71,15 @@ def loss_parts(logits: torch.Tensor, masks: torch.Tensor) -> tuple[torch.Tensor,
     prob = logits.flatten(1)[defective].float().sigmoid()
     dice = 1 - 2 * (prob * masks).sum(dim=1) / (prob.sum(dim=1) + masks.sum(dim=1))
     return bce, dice
+
+
+def a9_loss(logits: torch.Tensor, masks: torch.Tensor, loss: str) -> torch.Tensor:
+    if loss == "dice":
+        probability = logits.float().sigmoid()
+        return 1 - (2 * (probability * masks).sum() + 1) / (probability.sum() + masks.sum() + 1)
+    if loss == "weighted_bce":
+        return F.binary_cross_entropy_with_logits(logits, masks, pos_weight=logits.new_tensor(19.0))
+    if loss == "bce_dice":
+        bce, dice = loss_parts(logits, masks)
+        return 0.5 * (bce.mean() + dice.sum() / max(1, dice.numel()))
+    raise ValueError(f"unknown segmentation loss: {loss}")

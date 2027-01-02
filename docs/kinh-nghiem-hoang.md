@@ -47,7 +47,7 @@ Xếp theo thứ tự đã làm. A14 làm trước A5, vì phải chọn xong mo
 | [A6](#a6-chuẩn-bị-ảnh-và-mask) | Ảnh và đáp án có khớp nhau không? | khớp, giữ đủ 275/275 vùng lỗi | chờ review |
 | [A7](#a7-làm-thước-chấm-cho-phân-vùng) | Chấm vùng khoanh thế nào cho đúng? | ba mục tiêu và một quy tắc chọn ngưỡng | chờ review |
 | [A8](#a8-train-u-net-lần-đầu) | U-Net khoanh được tới đâu? | Dice 0,539, **chưa đạt** mục tiêu | chờ review |
-| A9 | Sửa cách train có khoanh đủ hơn không? | | việc tiếp theo |
+| [A9](#a9-dice-tăng-vì-sao-vẫn-trượt-test) | Sửa cách train có khoanh đủ hơn không? | Test đạt Dice và khoanh nhầm, trượt tỷ lệ phát hiện | đã chấm test một lần, chờ đưa vào PR |
 
 Còn nợ: T0.1 `InspectionResult` (cần trước A12 và A15). T0.2 mới có mẫu PR và CI, chưa khóa `main`, chưa đặt ngân sách Modal.
 
@@ -492,6 +492,29 @@ ngưỡng không cứu được. A9 phải sửa cách train và theo dõi thêm
 Nhóm B: sót 30% so với 10%, dù số ảnh sót ít hơn. Nhưng B chỉ có 10 ảnh, lệch 1 ảnh là đổi 10%, nên cần thêm dữ liệu mới chắc.
 </details>
 
+### A9: Dice tăng, vì sao vẫn trượt test?
+
+_2027-01-02 · A9 · [Báo cáo A9](milestones/m3-segmentation-final.md#4-kết-quả-test-chính-thức)_
+
+**Bài học.** Dice gộp đo phần chồng khớp theo pixel. Một vùng khoanh đúng trên vết lớn có thể đóng góp nhiều điểm,
+trong khi một ảnh có vết nhỏ bị bỏ sót vẫn làm giảm tỷ lệ phát hiện theo ảnh. Vì vậy, khi review phải đọc Dice cùng
+số ảnh lỗi tìm được và số ảnh tốt bị khoanh nhầm.
+
+**Ví dụ tính tay.** Có hai ảnh lỗi, một vết 90 pixel và một vết 10 pixel. Nếu máy khoanh đúng trọn vết lớn và bỏ sót
+vết nhỏ, Dice gộp là `2 × 90 / (90 + 100) ≈ 0,947`, còn tỷ lệ phát hiện chỉ là `1/2 = 50%`.
+
+**Trong A9.** Ensemble có A14 lọc trước đạt Dice 0,674 và tìm thấy 34/37 ảnh lỗi trên validation. Sang test, với cùng
+checkpoint và ngưỡng đã khóa, Dice đạt 0,756, khoanh nhầm 17/894 ảnh tốt và tìm thấy 96/110 ảnh lỗi. Tỷ lệ phát hiện
+là 87,3%, thiếu 3 ảnh để đạt 90%. Đây là một kết quả âm tính ở tiêu chí phát hiện, dù hai tiêu chí còn lại đạt.
+
+**Lần sau.** Đếm số ảnh bị bỏ sót cùng chất lượng vùng khoanh khi chọn model trên validation. Khi báo cáo test, ghi cả số
+đếm và lý do trượt. Lượt test đã dùng nên giữ nguyên cấu hình và kết quả đã ghi nhận.
+
+<details><summary>Tự thử: cần tìm được bao nhiêu ảnh lỗi trên 110 ảnh để đạt 90%?</summary>
+
+Cần ít nhất 99/110. Lượt A9 tìm thấy 96 ảnh, nên thiếu 3.
+</details>
+
 ## 4. Bảy ý phải nắm chắc
 
 Mỗi ý trả lời một câu hỏi. Đọc phần "Trả lời ngắn", rồi tự làm ví dụ trước khi đọc tiếp.
@@ -636,7 +659,7 @@ biệt được ([`m2-first-runs.md`](milestones/m2-first-runs.md)). Nhiễu do 
 |---|---|---|
 | T0.1 `InspectionResult` | chốt định dạng trước thì hai người làm song song được | quên `REVIEW`; toạ độ phải theo **ảnh gốc**, không phải ảnh đã resize |
 | T0.2 bảo vệ `main` | máy kiểm tra thay cho lời hứa | CI có chạy nhưng không bắt buộc thì vẫn merge được code hỏng |
-| A9 cải thiện U-Net | đổi loss trên B2, mỗi lần chỉ đổi một thứ | thấy điểm test rồi quay lại chỉnh |
+| A9 bàn giao | đưa bộ chấm, bản khóa và bản ghi test vào PR | thấy điểm test rồi quay lại chỉnh |
 | A10 Grad-CAM | model nhìn đúng chỗ không? | coi Grad-CAM là bằng chứng chắc chắn |
 | A11 ONNX | chạy không cần PyTorch | không so lại kết quả sau khi đổi định dạng |
 | A12 API | tiền xử lý phải dùng chung code với lúc train | viết lại resize, điểm lệch mà không ai biết |

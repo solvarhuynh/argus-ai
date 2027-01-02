@@ -86,6 +86,15 @@ def _pixel_roc_auc(histogram: np.ndarray) -> np.ndarray:
     return wins / (background.sum(axis=-1) * defect.sum(axis=-1))
 
 
+def best_pooled_dice(histogram: np.ndarray) -> float:
+    """Best pooled Dice on the A7 grid, before the operating-point constraints."""
+    fp, tp = _pixels_at_or_above(histogram)
+    positive = histogram[1].sum()
+    if not positive:
+        raise ValueError("validation needs defective pixels")
+    return float((2 * tp / (tp + fp + positive)).max())
+
+
 def evaluate_pixels(histograms: np.ndarray, threshold: float, n_boot: int = 1000, seed: int = 42) -> dict[str, object]:
     """Pixel metrics at a frozen threshold from ``LOGIT_EDGES``, with 95% intervals over images."""
     histograms = _check_histograms(histograms)

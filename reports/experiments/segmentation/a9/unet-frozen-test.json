@@ -1,0 +1,112 @@
+{
+  "source": {
+    "git_commit": "ba2c021bb6ac4d638dd529b33249af32d5ab248a",
+    "git_dirty": false,
+    "plan_sha256": "e0d78e4e72ebb3108fc35eff60361e0b2904bfe79bae3bdbe9c3b53d293438c4"
+  },
+  "val": {
+    "threshold": -1.67,
+    "images": 350,
+    "defective_images": 37,
+    "dice": 0.6743732338418528,
+    "iou": 0.5087202907016439,
+    "pixel_precision": 0.6889080654605972,
+    "pixel_recall": 0.6604390517742301,
+    "mean_image_dice": 0.6000117155584498,
+    "mean_best_image_dice": 0.7320979423069235,
+    "pixel_roc_auc": 0.9772971975394404,
+    "good_image_false_alarm_rate": 0.01597444089456869,
+    "good_images": 313,
+    "defective_images_found": 34,
+    "good_images_with_false_alarm": 5,
+    "targets_met": true,
+    "missed_targets": [],
+    "region_hit_rate_iou_0.1": 0.918918918918919,
+    "region_hit_rate_iou_0.3": 0.8108108108108109,
+    "detector_forwarded_images": 49,
+    "missing_defect_ids": [
+      "10900",
+      "11417",
+      "12041"
+    ],
+    "false_alarm_ids": [
+      "10745",
+      "10820",
+      "10858",
+      "11756",
+      "12074"
+    ]
+  },
+  "test": {
+    "threshold": -1.67,
+    "images": 1004,
+    "defective_images": 110,
+    "dice": 0.7564631642704231,
+    "iou": 0.6083158476175013,
+    "pixel_precision": 0.8112667570417231,
+    "pixel_recall": 0.7085953447450053,
+    "mean_image_dice": 0.6976275993931226,
+    "mean_best_image_dice": 0.7481860826530401,
+    "pixel_roc_auc": 0.9698345806755441,
+    "good_image_false_alarm_rate": 0.01901565995525727,
+    "good_images": 894,
+    "defective_images_found": 96,
+    "good_images_with_false_alarm": 17,
+    "targets_met": false,
+    "missed_targets": [
+      "found 96/110 defective images (87.3%), target 90%"
+    ],
+    "bootstrap_ci_95": {
+      "dice": [
+        0.6823046569210148,
+        0.8237810951056772
+      ],
+      "region_hit_rate_iou_0.1": [
+        0.8090909090909091,
+        0.9363636363636364
+      ],
+      "good_image_false_alarm_rate": [
+        0.010067114093959731,
+        0.02796420581655481
+      ]
+    },
+    "region_hit_rate_iou_0.1": 0.8727272727272727,
+    "region_hit_rate_iou_0.3": 0.8545454545454545,
+    "detector_forwarded_images": 136,
+    "missing_defect_ids": [
+      "20139",
+      "20141",
+      "20159",
+      "20193",
+      "20228",
+      "20236",
+      "20281",
+      "20544",
+      "20625",
+      "20640",
+      "20744",
+      "20772",
+      "20801",
+      "20969"
+    ],
+    "false_alarm_ids": [
+      "20013",
+      "20018",
+      "20043",
+      "20151",
+      "20186",
+      "20196",
+      "20245",
+      "20257",
+      "20322",
+      "20325",
+      "20358",
+      "20633",
+      "20651",
+      "20719",
+      "20768",
+      "20769",
+      "20894"
+    ]
+  }
+}
