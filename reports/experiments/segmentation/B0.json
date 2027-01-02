@@ -1,0 +1,119 @@
+{
+  "config": {
+    "model": "B0",
+    "seed": 42,
+    "canvas": [
+      640,
+      256
+    ],
+    "smoke": false,
+    "epochs": 20,
+    "batch_size": 4,
+    "patience": 5,
+    "lr": 0.0003,
+    "n_boot": 1000
+  },
+  "source": {
+    "git_commit": "a6a8a782fde2b4703e59e0f74a45c88ff68928e5",
+    "git_dirty": false
+  },
+  "data_sha256": {
+    "dataset_manifest.jsonl": "94dbe5f7a71633388721cbe4453d827f85d6755e4f173a845322618de4750288",
+    "train.txt": "7c5324a60f2d9805ea8a7d49a1db02028e38eea8f71770011a3f659649f34a06",
+    "val.txt": "37d96f074db00ba99d5a8158f3f22fb6daacc1aabf33f64725767d81b071e716"
+  },
+  "training": {},
+  "validation": {
+    "threshold": 16.0,
+    "images": 350,
+    "defective_images": 37,
+    "dice": 0.0,
+    "iou": 0.0,
+    "pixel_precision": 0.0,
+    "pixel_recall": 0.0,
+    "mean_image_dice": 0.0,
+    "mean_best_image_dice": 0.07242043406681316,
+    "pixel_roc_auc": 0.5512765737520126,
+    "good_image_false_alarm_rate": 0.0,
+    "bootstrap_ci_95": {
+      "dice": [
+        0.0,
+        0.0
+      ],
+      "iou": [
+        0.0,
+        0.0
+      ],
+      "mean_image_dice": [
+        0.0,
+        0.0
+      ],
+      "pixel_roc_auc": [
+        0.4568331775088185,
+        0.6657312796540148
+      ]
+    },
+    "defective_images_found": 0,
+    "good_images_with_false_alarm": 0,
+    "good_images": 313,
+    "targets_met": false,
+    "missed_targets": [
+      "found 0/37 defective images (0.0%), target 90%",
+      "pooled Dice 0.0000, target 0.60"
+    ],
+    "region_hit_rate_iou_0.1": 0.0,
+    "region_hit_rate_iou_0.3": 0.0,
+    "threshold_sensitivity": {
+      "selected_threshold": 16.0,
+      "rows": [
+        {
+          "threshold": 15.99,
+          "dice": 0.0,
+          "defective_images_found": 0,
+          "defective_images": 37,
+          "good_images_with_false_alarm": 0,
+          "good_images": 313,
+          "targets_met": false,
+          "missed_targets": [
+            "found 0/37 defective images (0.0%), target 90%",
+            "pooled Dice 0.0000, target 0.60"
+          ]
+        },
+        {
+          "threshold": 16.0,
+          "dice": 0.0,
+          "defective_images_found": 0,
+          "defective_images": 37,
+          "good_images_with_false_alarm": 0,
+          "good_images": 313,
+          "targets_met": false,
+          "missed_targets": [
+            "found 0/37 defective images (0.0%), target 90%",
+            "pooled Dice 0.0000, target 0.60"
+          ]
+        }
+      ],
+      "local_passing_interval": null
+    },
+    "by_defect_size": {
+      "small": {
+        "images": 21,
+        "found": 0,
+        "mean_image_dice": 0.0
+      },
+      "medium": {
+        "images": 7,
+        "found": 0,
+        "mean_image_dice": 0.0
+      },
+      "large": {
+        "images": 9,
+        "found": 0,
+        "mean_image_dice": 0.0
+      }
+    }
+  },
+  "device": "cpu",
+  "elapsed_seconds": 45.41422219500237,
+  "peak_cuda_bytes": null
+}

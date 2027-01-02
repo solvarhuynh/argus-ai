@@ -1,0 +1,228 @@
+{
+  "config": {
+    "model": "B1",
+    "seed": 44,
+    "canvas": [
+      640,
+      256
+    ],
+    "smoke": false,
+    "epochs": 20,
+    "batch_size": 4,
+    "patience": 5,
+    "lr": 0.0003,
+    "n_boot": 1000
+  },
+  "source": {
+    "git_commit": "a6a8a782fde2b4703e59e0f74a45c88ff68928e5",
+    "git_dirty": false
+  },
+  "data_sha256": {
+    "dataset_manifest.jsonl": "94dbe5f7a71633388721cbe4453d827f85d6755e4f173a845322618de4750288",
+    "train.txt": "7c5324a60f2d9805ea8a7d49a1db02028e38eea8f71770011a3f659649f34a06",
+    "val.txt": "37d96f074db00ba99d5a8158f3f22fb6daacc1aabf33f64725767d81b071e716"
+  },
+  "training": {
+    "history": [
+      {
+        "epoch": 1,
+        "train_loss": 0.5773335131027708,
+        "validation_loss": 0.5331966947979909
+      },
+      {
+        "epoch": 2,
+        "train_loss": 0.4675231516577486,
+        "validation_loss": 1.2174629190989903
+      },
+      {
+        "epoch": 3,
+        "train_loss": 0.3827373242801832,
+        "validation_loss": 0.8012703748743506
+      },
+      {
+        "epoch": 4,
+        "train_loss": 0.3171392464091872,
+        "validation_loss": 0.4027033464442291
+      },
+      {
+        "epoch": 5,
+        "train_loss": 0.26906512509584324,
+        "validation_loss": 0.34936653227196524
+      },
+      {
+        "epoch": 6,
+        "train_loss": 0.23197619415774012,
+        "validation_loss": 0.36803029442950363
+      },
+      {
+        "epoch": 7,
+        "train_loss": 0.22643384318895066,
+        "validation_loss": 0.3130523205521376
+      },
+      {
+        "epoch": 8,
+        "train_loss": 0.20783704851851742,
+        "validation_loss": 0.3099739169208225
+      },
+      {
+        "epoch": 9,
+        "train_loss": 0.19153848205588583,
+        "validation_loss": 0.3194234260194395
+      },
+      {
+        "epoch": 10,
+        "train_loss": 0.18506654610265771,
+        "validation_loss": 0.3198834258928611
+      },
+      {
+        "epoch": 11,
+        "train_loss": 0.1793512037329678,
+        "validation_loss": 0.31303047653525423
+      },
+      {
+        "epoch": 12,
+        "train_loss": 0.185436110582156,
+        "validation_loss": 0.2677453385218331
+      },
+      {
+        "epoch": 13,
+        "train_loss": 0.17884164371925487,
+        "validation_loss": 0.25593511287830895
+      },
+      {
+        "epoch": 14,
+        "train_loss": 0.16724016643608142,
+        "validation_loss": 0.28538039400992676
+      },
+      {
+        "epoch": 15,
+        "train_loss": 0.16714605969217128,
+        "validation_loss": 0.2885905398048843
+      },
+      {
+        "epoch": 16,
+        "train_loss": 0.16299438944269484,
+        "validation_loss": 0.2612816374348307
+      },
+      {
+        "epoch": 17,
+        "train_loss": 0.1726887004483377,
+        "validation_loss": 0.28093542868415755
+      },
+      {
+        "epoch": 18,
+        "train_loss": 0.16657502618365605,
+        "validation_loss": 0.30761814833650386
+      }
+    ],
+    "best_epoch": 13,
+    "checkpoint": "runs/a8/B1-seed44/best-13.pt"
+  },
+  "validation": {
+    "threshold": 4.77,
+    "images": 350,
+    "defective_images": 37,
+    "dice": 0.4106729236230184,
+    "iou": 0.2583942158458568,
+    "pixel_precision": 0.8685859710513758,
+    "pixel_recall": 0.26890690093266495,
+    "mean_image_dice": 0.43610549304047513,
+    "mean_best_image_dice": 0.6484899005980495,
+    "pixel_roc_auc": 0.9043951626716393,
+    "good_image_false_alarm_rate": 0.04792332268370607,
+    "bootstrap_ci_95": {
+      "dice": [
+        0.28751675137589244,
+        0.5366348005011378
+      ],
+      "iou": [
+        0.16789463588565992,
+        0.366712836138042
+      ],
+      "mean_image_dice": [
+        0.33274178281203276,
+        0.5257525730773634
+      ],
+      "pixel_roc_auc": [
+        0.8678311687053207,
+        0.9433878288264455
+      ]
+    },
+    "defective_images_found": 27,
+    "good_images_with_false_alarm": 15,
+    "good_images": 313,
+    "targets_met": false,
+    "missed_targets": [
+      "found 27/37 defective images (73.0%), target 90%",
+      "pooled Dice 0.4107, target 0.60"
+    ],
+    "region_hit_rate_iou_0.1": 0.7297297297297297,
+    "region_hit_rate_iou_0.3": 0.5945945945945946,
+    "threshold_sensitivity": {
+      "selected_threshold": 4.77,
+      "rows": [
+        {
+          "threshold": 4.76,
+          "dice": 0.4111667881210136,
+          "defective_images_found": 27,
+          "defective_images": 37,
+          "good_images_with_false_alarm": 16,
+          "good_images": 313,
+          "targets_met": false,
+          "missed_targets": [
+            "false alarms on 16/313 good images (5.1%), limit 5%",
+            "found 27/37 defective images (73.0%), target 90%",
+            "pooled Dice 0.4112, target 0.60"
+          ]
+        },
+        {
+          "threshold": 4.77,
+          "dice": 0.4106729236230184,
+          "defective_images_found": 27,
+          "defective_images": 37,
+          "good_images_with_false_alarm": 15,
+          "good_images": 313,
+          "targets_met": false,
+          "missed_targets": [
+            "found 27/37 defective images (73.0%), target 90%",
+            "pooled Dice 0.4107, target 0.60"
+          ]
+        },
+        {
+          "threshold": 4.78,
+          "dice": 0.4101900087325725,
+          "defective_images_found": 27,
+          "defective_images": 37,
+          "good_images_with_false_alarm": 15,
+          "good_images": 313,
+          "targets_met": false,
+          "missed_targets": [
+            "found 27/37 defective images (73.0%), target 90%",
+            "pooled Dice 0.4102, target 0.60"
+          ]
+        }
+      ],
+      "local_passing_interval": null
+    },
+    "by_defect_size": {
+      "small": {
+        "images": 21,
+        "found": 13,
+        "mean_image_dice": 0.4226579339531041
+      },
+      "medium": {
+        "images": 7,
+        "found": 6,
+        "mean_image_dice": 0.5386232437889276
+      },
+      "large": {
+        "images": 9,
+        "found": 8,
+        "mean_image_dice": 0.3877471025510998
+      }
+    }
+  },
+  "device": "cuda",
+  "elapsed_seconds": 1335.8984165799993,
+  "peak_cuda_bytes": 544286720
+}

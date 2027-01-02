@@ -155,6 +155,9 @@ theo ảnh 1.000 lần với ngưỡng giữ nguyên.
 | B4 | B2 + độ phân giải | giảm độ phân giải có phá lỗi mỏng không? | 1,0× vs 0,5× |
 | B5 | B2 + nghiên cứu ngưỡng | điểm vận hành pixel | quét trên val, chọn theo Dice rồi kiểm tra ở précision cao |
 
+B0–B2 đã chạy ngày 2027-01-02, chưa lượt nào đạt đủ ba mục tiêu. B2 là baseline cho B3–B5.
+[Báo cáo A8](milestones/m3-segmentation-baseline.md).
+
 ### Quyết định cố định
 
 * Lỗi rất nhỏ: diện tích lỗi median ~1,5% panel, nhỏ nhất quan sát được 23 px. Pixel accuracy bị
