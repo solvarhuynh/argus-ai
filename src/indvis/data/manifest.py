@@ -21,6 +21,7 @@ class ManifestRecord:
     width: int
     height: int
     label: int
+    mask_path: str = ""
 
     @classmethod
     def from_dict(cls, row: dict) -> ManifestRecord:
@@ -35,7 +36,7 @@ class ManifestRecord:
             raise ValueError(f"manifest row is missing field {exc.args[0]!r}: {row!r}") from exc
         if label not in (0, 1):
             raise ValueError(f"manifest label must be 0 or 1 for sample {sample_id}, got {label}")
-        return cls(sample_id, split, image_path, width, height, label)
+        return cls(sample_id, split, image_path, width, height, label, str(row.get("mask_path", "")))
 
 
 def load_manifest(path: str | Path) -> dict[str, ManifestRecord]:

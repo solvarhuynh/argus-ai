@@ -6,7 +6,7 @@ Hoàng ghi, Nghĩa học ké. Kế hoạch chính thức nằm ở [team-plan.md
 **Cách dùng:** trước khi làm task thì đọc mục 3 của task đó. Làm xong thì ghi một bài vào phần 5 theo `AGENTS.md` mục D và thử trả lời phần 6
 mà không nhìn đáp án.
 
-## Đang ở đâu (31/12/2026)
+## Đang ở đâu (01/01/2027)
 
 | việc | tình trạng |
 |---|---|
@@ -15,6 +15,8 @@ mà không nhìn đáp án.
 | T0.1 `InspectionResult` | chưa làm, cần xong trước A12 và A15 |
 | T0.2 thiết lập chung | có mẫu PR và CI; chưa khóa `main`, chưa đặt ngân sách Modal |
 | A5 | đã chấm test một lần với checkpoint và ngưỡng đã chốt. [Báo cáo A5](milestones/m2-test-evaluation.md) |
+| A6 | đã có loader ảnh–mask và kiểm tra trên toàn bộ train + validation, chờ review. [Báo cáo A6](milestones/m3-segmentation-data.md) |
+| tiếp theo | A7: viết Dice và IoU để chấm vùng lỗi máy khoanh |
 
 **Cấu hình đã chốt cho A5:** ResNet-18 pretrained ImageNet, canvas 448×160, batch train 16. A14 đo AP `0,930 ± 0,034`
 và recall tại FPR ≤ 5% `0,928 ± 0,041` qua 3 seed. Checkpoint được chọn là **seed 43, epoch 12**. Ở ngưỡng đã chốt, nó bắt
@@ -438,6 +440,58 @@ test. Bài kiểm tra bằng dữ liệu tổng hợp xác nhận lượt chấm
 Con số này chỉ giúp đọc kết quả. Lượt A5 vẫn giữ ngưỡng đã đóng băng.
 </details>
 
+### Vì sao ảnh và mask phải dùng chung một lần lấy mẫu biến đổi?
+
+_2026-12-31 · A6 · [báo cáo A6](milestones/m3-segmentation-data.md)_
+
+**Trả lời ngắn.** Mask là nhãn đúng theo từng điểm ảnh. Khi lật hoặc xoay, lấy một quyết định chung rồi áp cho cả ảnh và
+mask để vùng mang nhãn vẫn khớp với vùng lỗi. Khi đổi kích thước, dùng nearest-neighbor cho mask để mỗi điểm mới lấy
+giá trị của một điểm gần nhất và giữ nhãn 0 hoặc 1.
+
+**Ví dụ tính tay.** Giả sử một hàng 5 điểm có vết lỗi ở cột 2. Sau khi lật ngang, nó nằm ở cột `5 + 1 − 2 = 4`.
+Ảnh và mask đều phải chuyển vết lỗi sang cột 4. Nếu chỉ lật ảnh, cột 4 thành lỗi nhưng mask vẫn đánh dấu cột 2.
+
+**Trong dự án.** Lệnh `python scripts/check_segmentation_data.py` kiểm tra 2.331 cặp trên train và validation. Canvas
+640×256 giữ cả 275 vùng lỗi liên thông, với mask lỗi nhỏ nhất còn 23 px. Ở 448×160, mask lỗi nhỏ nhất còn 12 px. Xoay
+thử ±3° trên ảnh gốc vẫn giữ ít nhất một điểm ở mỗi mask có lỗi, nhưng có mask chỉ còn 17,2% diện tích. Vì vậy lúc
+chuẩn bị A6, mình để augmentation tắt mặc định và lưu overlay để đối chiếu cả ca vết sát mép.
+
+**Dễ nhầm.** Ảnh và mask có thể cùng kích thước và mask vẫn toàn 0/1 dù đã lệch vị trí. Mình thử bỏ phép lật mask,
+giữ phép lật ảnh, và test căn chỉnh bắt được lỗi. Cách kiểm tra là so vùng sáng với mask sau biến đổi, rồi xem ví dụ thật
+trong `runs/a6/overlay.png`.
+
+<details><summary>Tự thử: Nếu chỉ tăng sáng ảnh thì mask cần biến đổi thế nào?</summary>
+
+Giữ nguyên mask. Tăng sáng thay đổi cường độ của điểm ảnh nhưng giữ nguyên vị trí của chúng, nên nhãn từng điểm vẫn đúng.
+</details>
+
+### Test xanh chưa chắc đã kiểm tra đúng điều ghi trong tên
+
+_2027-01-01 · A6 · `tests/test_segmentation_data.py`_
+
+**Chuyện gì xảy ra.** A6 có test tên "wrong size": đưa vào một mask khác cỡ với ảnh, dataset phải báo lỗi. Test qua. Nhưng khi xóa
+hẳn dòng kiểm tra cỡ trên một bản sao code, test **vẫn qua**, 15/15.
+
+**Vì sao, từng bước.**
+1. Mask giả trong test có cỡ 1×1 và toàn màu đen.
+2. Mask đen nghĩa là "không có lỗi", trong khi ảnh được dán nhãn có lỗi.
+3. Dòng kiểm tra nhãn phía sau thấy hai điều này mâu thuẫn nên cũng báo lỗi.
+4. Test chỉ đòi có lỗi kèm mã ảnh, không đòi đúng lý do. Lỗi nào cũng làm nó xanh.
+
+Ở đây chưa gây hại, vì `PairTransform` cũng kiểm tra cỡ thêm một lần. Nhưng nếu ai đó xóa nhầm dòng kia, test sẽ không báo.
+
+**Đã xử lý.** Đổi mask giả sang màu trắng để chỉ còn sai ở cỡ, và bắt cả bốn ca mask hỏng phải báo đúng lý do. Xóa lại dòng kiểm tra
+cỡ thì test đỏ đúng ca "wrong size". Tổng cộng thử 8 lỗi cố ý, test bắt được cả 8.
+
+**Lần sau.** Viết xong một test báo lỗi thì làm hai việc: kiểm tra **nội dung** thông báo lỗi, và thử xóa dòng code nó bảo vệ xem test
+có đỏ không. Làm trên bản sao để khỏi quên trả code lại.
+
+<details><summary>Tự thử: muốn test ca "nhãn không khớp mask" thì mask giả phải có cỡ thế nào?</summary>
+
+Phải **đúng cỡ với ảnh**. Nếu sai cỡ, dòng kiểm tra cỡ sẽ báo lỗi trước và phần kiểm tra nhãn không được chạy tới. Nguyên tắc chung:
+mỗi test chỉ làm sai đúng một thứ.
+</details>
+
 ## 6. Tự kiểm tra kiểu phỏng vấn
 
 Trả lời thành tiếng trước, rồi mới mở đáp án.
@@ -511,10 +565,23 @@ Không. Quy tắc quyết định được ghi trước khi chạy, nên kết q
 chỉnh cho ảnh to, nên chưa thể loại hẳn hướng này.
 </details>
 
+<details><summary>13. Vì sao mask phải dùng nearest khi đổi cỡ?</summary>
+
+Mask là đáp án 0 hoặc 1. Cách thu phóng thường trộn các điểm cạnh nhau nên ra số lẻ như 0,4, không rõ là lỗi hay không. Nearest lấy
+nguyên giá trị của điểm gần nhất nên vẫn là 0 hoặc 1.
+</details>
+
+<details><summary>14. Vì sao không dùng pixel accuracy để chấm phân vùng?</summary>
+
+Ở canvas 640×256, vùng lỗi chỉ chiếm 0,256% số điểm. Đoán "không có lỗi" ở mọi điểm vẫn đúng hơn 99,7% mà không tìm được vết nào. Đây
+là cái bẫy của accuracy ở mục 2.1, nhưng nặng hơn. Vì vậy dùng Dice và IoU.
+</details>
+
 ## 7. Tiến độ của mình
 
 Chỉ đánh dấu khi đã review và **giảng lại được**. A1–A4 đã có code và kết quả. A14 đã chốt kết quả với Nghĩa, phần bàn giao
 runner và backbone vào repo còn mở. A5 đã có kết quả test và bài kiểm tra tự động chặn lượt chấm thứ hai, sẵn sàng để review báo cáo.
+A6 đã có code, test và báo cáo, chờ review.
 
 - [ ] Đợt 0: T0.1 · T0.2
 - [ ] Đợt 1: A1 · A2 · A3

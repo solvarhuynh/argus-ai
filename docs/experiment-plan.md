@@ -66,9 +66,32 @@ backbone thắng được chấm trên test.
 
 ## 2. Task B — phân vùng lỗi (định vị)
 
-Đầu vào: ảnh nguyên độ phân giải (hoặc giảm độ phân giải 0,5× có ghi chép rõ, khi đó được đánh
-giá như một ablation về độ phân giải phân vùng chứ không phải chi tiết phụ). Đầu ra: một logit
-mỗi pixel.
+Đầu vào A6 là ảnh RGB và mask `*_GT.png` từ cùng ID. Pipeline giữ tỷ lệ ảnh và thêm viền đến canvas mặc định
+**640×256 (cao × rộng)**, gần kích thước gốc và chia hết cho 32. Canvas là tham số để A8/B4 có thể thử kích thước
+khác. Nếu giảm còn 0,5× thì phải ghi rõ và đánh giá như một ablation về độ phân giải (B4), không coi là chi tiết phụ.
+Đầu ra dự kiến của model là một logit mỗi pixel.
+
+Ảnh dùng `ResizePad` và chuẩn hóa ImageNet. Mask dùng nội suy nearest khi resize hoặc xoay, đệm bằng 0 và nhị phân hóa
+tại > 127. Dataset trả ảnh `(3, H, W)` và mask `float32` `(1, H, W)` chứa 0 hoặc 1. Augmentation mặc định tắt.
+Khi bật, lấy một quyết định lật ngang và một góc xoay cho cả cặp. Đổi sáng chỉ áp dụng lên ảnh. Chạy validation với
+augmentation tắt.
+
+### Kiểm tra dữ liệu A6
+
+Chạy `python scripts/check_segmentation_data.py` từ gốc repo. Script kiểm tra 1.981 ảnh fit và 350 ảnh validation,
+ghi số liệu vào `runs/a6/metrics.json` và ảnh đối chiếu vào `runs/a6/overlay.png`.
+
+| Chỉ số trên train + validation | Kết quả |
+|---|---:|
+| Ảnh có lỗi / tổng số ảnh | 246 / 2.331 |
+| Mask thiếu | 0 |
+| Tỷ lệ pixel lỗi trên ảnh gốc / sau khi đệm 640×256 | 0,284% / 0,256% |
+| Mask lỗi nhỏ nhất trên ảnh gốc / canvas 640×256 / canvas 448×160 | 23 / 23 / 12 px |
+| Vùng lỗi liên thông 8 bị mất sau khi resize và đệm 640×256 | 0 / 275 |
+| Mask lỗi biến mất sau khi xoay ở hai góc −3° và +3° trên ảnh gốc | 0 / 246 |
+
+Ca mất diện tích nhiều nhất sau phép thử xoay còn 17,2% diện tích mask gốc. Vì vậy A6 để xoay tắt mặc định và giữ
+phép thử này làm căn cứ khi chọn augmentation ở A8.
 
 ### Ma trận thí nghiệm
 
