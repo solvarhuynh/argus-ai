@@ -14,6 +14,7 @@ from ..common import sha256_file
 from ..data.manifest import load_manifest, load_split_ids
 from ..evaluation.segmentation import (
     LOGIT_EDGES,
+    best_pooled_dice,
     best_region_iou,
     evaluate_pixels,
     logit_histogram,
@@ -25,17 +26,17 @@ from ..evaluation.segmentation import (
     threshold_table,
 )
 from .segmentation_data import MASK_THRESHOLD, PairTransform, SegmentationDataset, restore_to_original
-from .segmentation_model import UNet, loss_parts
+from .segmentation_model import UNet, a9_loss, loss_parts
 
 
-def load_sets(root: Path, manifest: Path, splits: Path, canvas: tuple[int, int]):
+def load_sets(root: Path, manifest: Path, splits: Path, canvas: tuple[int, int], *, hflip: bool = False):
     records = load_manifest(manifest)
     fit, val = (load_split_ids(splits, subset) for subset in ("train", "val"))
     if len(set(fit + val)) != len(fit) + len(val):
         raise ValueError("fit and validation IDs must be unique and disjoint")
     transform = PairTransform(canvas)
     return (
-        SegmentationDataset(root, records, fit, subset="train", transform=transform),
+        SegmentationDataset(root, records, fit, subset="train", transform=PairTransform(canvas, hflip=hflip)),
         SegmentationDataset(root, records, val, subset="val", transform=transform),
     )
 
@@ -61,19 +62,32 @@ def train_mask_baseline(fit: SegmentationDataset) -> torch.Tensor:
     return torch.from_numpy(np.log(p / (1 - p)))[None]
 
 
-def score_validation(val: SegmentationDataset, predictions, *, n_boot: int = 1000) -> dict:
-    histograms, defective = [], []
+def original_predictions(val, predictions):
+    count = 0
     for index, logits in enumerate(predictions):
         if index >= len(val):
             raise ValueError("received more predictions than validation images")
         record = val.records[index]
         original = restore_to_original(logits, (record.width, record.height))
-        mask = original_mask(val, index)
-        histograms.append(logit_histogram(original, mask))
-        if record.label:
-            defective.append((original, mask))
-    if len(histograms) != len(val):
+        count += 1
+        yield index, original, original_mask(val, index)
+    if count != len(val):
         raise ValueError("expected one prediction per validation image")
+
+
+def validation_best_dice(val, predictions) -> float:
+    pooled = np.zeros((2, LOGIT_EDGES.size + 1), dtype=np.int64)
+    for _, original, mask in original_predictions(val, predictions):
+        pooled += logit_histogram(original, mask)
+    return best_pooled_dice(pooled)
+
+
+def score_validation(val: SegmentationDataset, predictions, *, n_boot: int = 1000) -> dict:
+    histograms, defective = [], []
+    for index, original, mask in original_predictions(val, predictions):
+        histograms.append(logit_histogram(original, mask))
+        if val.records[index].label:
+            defective.append((original, mask))
 
     histograms = np.stack(histograms)
     try:
@@ -126,7 +140,21 @@ def model_predictions(model, loader, device):
         yield from logits
 
 
-def fit_model(fit, val, config: dict, output: Path, device: torch.device, *, resume: bool = False, signature: dict):
+def train_a9_epoch(model, loader, device, optimizer, loss_name: str) -> float:
+    model.train()
+    total = 0.0
+    for pixels, masks in loader:
+        optimizer.zero_grad(set_to_none=True)
+        loss = a9_loss(model(pixels.to(device)), masks.to(device), loss_name)
+        loss.backward()
+        optimizer.step()
+        total += loss.item() * len(pixels)
+    return total / len(loader.dataset)
+
+
+def fit_model(
+    fit, val, config: dict, output: Path, device: torch.device, *, resume: bool = False, signature: dict, sync_checkpoint=None,
+):
     seed = config["seed"]
     torch.manual_seed(seed)
     model = UNet(config["model"]).to(device)
@@ -138,6 +166,7 @@ def fit_model(fit, val, config: dict, output: Path, device: torch.device, *, res
     history = []
     best_epoch = 0
     best_loss = float("inf")
+    a9 = config.get("checkpoint_metric") == "max_pooled_dice"
     if resume:
         checkpoint = torch.load(last, map_location="cpu", weights_only=True)
         if checkpoint["signature"] != signature:
@@ -145,6 +174,8 @@ def fit_model(fit, val, config: dict, output: Path, device: torch.device, *, res
         model.load_state_dict(checkpoint["model"])
         optimizer.load_state_dict(checkpoint["optimizer"])
         generator.set_state(checkpoint["generator"])
+        if "cpu_rng" in checkpoint:
+            torch.set_rng_state(checkpoint["cpu_rng"])
         history = checkpoint["history"]
         best_epoch, best_loss = checkpoint["best_epoch"], checkpoint["best_loss"]
     elif last.exists() or any(output.glob("best-*.pt")):
@@ -152,23 +183,39 @@ def fit_model(fit, val, config: dict, output: Path, device: torch.device, *, res
     for epoch in range(len(history) + 1, config["epochs"] + 1):
         if len(history) - best_epoch >= config["patience"]:
             break
-        train_loss = train_epoch(model, fit_loader, device, optimizer)
-        val_loss = train_epoch(model, val_loader, device)
-        if not np.isfinite([train_loss, val_loss]).all():
+        started = time.monotonic()
+        train_loss = train_a9_epoch(model, fit_loader, device, optimizer, config["loss"]) if a9 else (
+            train_epoch(model, fit_loader, device, optimizer)
+        )
+        trained = time.monotonic()
+        if a9:
+            dice = validation_best_dice(val, model_predictions(model, val_loader, device))
+            ranking_loss = -dice
+            row = {
+                "epoch": epoch, "train_loss": train_loss, "validation_best_pooled_dice": dice,
+                "train_seconds": trained - started, "validation_seconds": time.monotonic() - trained,
+            }
+        else:
+            ranking_loss = train_epoch(model, val_loader, device)
+            row = {"epoch": epoch, "train_loss": train_loss, "validation_loss": ranking_loss}
+        if not np.isfinite([train_loss, ranking_loss]).all():
             raise ValueError(f"non-finite loss at epoch {epoch}")
-        history.append({"epoch": epoch, "train_loss": train_loss, "validation_loss": val_loss})
+        history.append(row)
         print(history[-1], flush=True)
-        if val_loss < best_loss:
-            best_epoch, best_loss = epoch, val_loss
+        if ranking_loss < best_loss:
+            best_epoch, best_loss = epoch, ranking_loss
             save_checkpoint(model.state_dict(), output / f"best-{best_epoch}.pt")
         save_checkpoint({
             "model": model.state_dict(), "optimizer": optimizer.state_dict(), "signature": signature,
             "generator": generator.get_state(), "history": history, "best_epoch": best_epoch, "best_loss": best_loss,
+            "cpu_rng": torch.get_rng_state(),
         }, last)
         # Prune only after last.pt points at a saved best checkpoint.
         for previous_best in output.glob("best-*.pt"):
             if previous_best.name != f"best-{best_epoch}.pt":
                 previous_best.unlink()
+        if sync_checkpoint is not None:
+            sync_checkpoint()
     best = output / f"best-{best_epoch}.pt"
     model.load_state_dict(torch.load(best, map_location=device, weights_only=True))
     return model_predictions(model, val_loader, device), {"history": history, "best_epoch": best_epoch, "checkpoint": str(best)}
@@ -196,7 +243,7 @@ def smoke_subset(dataset: SegmentationDataset, subset: str) -> SegmentationDatas
     return SegmentationDataset(dataset.root, by_id, ids, subset=subset, transform=dataset.transform)
 
 
-def run(config, root, manifest, splits, output, provenance, *, device="cpu", resume=False) -> dict:
+def run(config, root, manifest, splits, output, provenance, *, device="cpu", resume=False, expected_hashes=None, sync_checkpoint=None):
     start = time.monotonic()
     device = torch.device(device)
     if device.type == "cuda":
@@ -206,7 +253,9 @@ def run(config, root, manifest, splits, output, provenance, *, device="cpu", res
         "config": config, "source": provenance,
         "data_sha256": {path.name: sha256_file(path) for path in (manifest, splits / "train.txt", splits / "val.txt")},
     }
-    fit, val = load_sets(root, manifest, splits, tuple(config["canvas"]))
+    if expected_hashes is not None and signature["data_sha256"] != expected_hashes:
+        raise ValueError("segmentation fit/validation hashes differ from the local audit")
+    fit, val = load_sets(root, manifest, splits, tuple(config["canvas"]), hflip=config.get("hflip", False))
     if config["smoke"]:
         fit, val = smoke_subset(fit, "train"), smoke_subset(val, "val")
         signature["smoke_ids"] = {"train": fit.ids, "val": val.ids}
@@ -215,7 +264,9 @@ def run(config, root, manifest, splits, output, provenance, *, device="cpu", res
         logits = train_mask_baseline(fit)
         predictions = (logits for _ in range(len(val)))
     else:
-        predictions, training = fit_model(fit, val, config, output, device, resume=resume, signature=signature)
+        predictions, training = fit_model(
+            fit, val, config, output, device, resume=resume, signature=signature, sync_checkpoint=sync_checkpoint,
+        )
     validation = score_validation(val, predictions, n_boot=config["n_boot"])
     memory = torch.cuda.max_memory_allocated(device) if device.type == "cuda" else None
     return {

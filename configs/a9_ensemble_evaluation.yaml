@@ -1,0 +1,33 @@
+# Frozen A9 ensemble. Only the validation runner should be used before official test approval.
+{
+  "canvas": [
+    640,
+    256
+  ],
+  "pixel_threshold": -1.67,
+  "a5_config_sha256": "bb6fe7897c2c5b122e408ca22f4badf7590fe805a08d6c9fb036a944d410b275",
+  "checkpoints": [
+    {
+      "seed": 42,
+      "path": "runs/a9-improve/modal-confirm2000/seed42-final.pt",
+      "sha256": "1d983e837b79afae335669e24bdc0f6eda6f8e9802842a51fecc3dcf376ae1f7"
+    },
+    {
+      "seed": 43,
+      "path": "runs/a9-improve/modal-seed43-step2000/seed43-last.pt",
+      "sha256": "091ea49ec78e4052ef876f120039005e9ed73ff3269f2fac85da2127717079b6"
+    },
+    {
+      "seed": 44,
+      "path": "runs/a9-improve/modal-confirm2000/seed44-final.pt",
+      "sha256": "634109f99dbe6b134c23d1257e9b8560d78acea2736972425d2332d16a4e3830"
+    }
+  ],
+  "validation": {
+    "images": 350,
+    "dice": 0.6743732338418528,
+    "defective_images_found": 34,
+    "good_images_with_false_alarm": 5,
+    "targets_met": true
+  }
+}

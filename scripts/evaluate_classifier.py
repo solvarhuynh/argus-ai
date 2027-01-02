@@ -57,10 +57,11 @@ def verify_sha256(path: Path, expected: str) -> None:
         raise ValueError(f"{path}: SHA-256 differs from the frozen A5 plan")
 
 
-def evaluation_ids(records, split: str, plan: dict) -> list[str]:
+def evaluation_ids(records, split: str, plan: dict, *, split_dir: Path | None = None) -> list[str]:
+    split_dir = SPLITS if split_dir is None else split_dir
     expected = plan["splits"][split]
-    verify_sha256(SPLITS / f"{split}.txt", expected["sha256"])
-    ids = load_split_ids(SPLITS, split)
+    verify_sha256(split_dir / f"{split}.txt", expected["sha256"])
+    ids = load_split_ids(split_dir, split)
     official_split = "test" if split == "test" else "train"
     if len(ids) != expected["images"] or len(ids) != len(set(ids)):
         raise ValueError(f"{split}: unexpected sample count or duplicate IDs")
