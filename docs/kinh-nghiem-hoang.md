@@ -16,7 +16,8 @@ mà không nhìn đáp án.
 | T0.2 thiết lập chung | có mẫu PR và CI; chưa khóa `main`, chưa đặt ngân sách Modal |
 | A5 | đã chấm test một lần với checkpoint và ngưỡng đã chốt. [Báo cáo A5](milestones/m2-test-evaluation.md) |
 | A6 | đã có loader ảnh–mask và kiểm tra trên toàn bộ train + validation, chờ review. [Báo cáo A6](milestones/m3-segmentation-data.md) |
-| tiếp theo | A7: viết Dice và IoU để chấm vùng lỗi máy khoanh |
+| A7 | đã có thước đo Dice, IoU, mức vùng và quy tắc chọn ngưỡng đã chốt với Nghĩa, chờ review. [Quy ước chấm điểm](experiment-plan.md#quy-ước-chấm-điểm-a7) |
+| tiếp theo | A8: train U-Net, bắt đầu bằng đo bộ nhớ GPU ở 640×256 |
 
 **Cấu hình đã chốt cho A5:** ResNet-18 pretrained ImageNet, canvas 448×160, batch train 16. A14 đo AP `0,930 ± 0,034`
 và recall tại FPR ≤ 5% `0,928 ± 0,041` qua 3 seed. Checkpoint được chọn là **seed 43, epoch 12**. Ở ngưỡng đã chốt, nó bắt
@@ -492,6 +493,52 @@ Phải **đúng cỡ với ảnh**. Nếu sai cỡ, dòng kiểm tra cỡ sẽ b
 mỗi test chỉ làm sai đúng một thứ.
 </details>
 
+### Ảnh tốt mà máy không khoanh gì thì được mấy điểm?
+
+_2027-01-01 · A7 · [quy ước chấm điểm](experiment-plan.md#quy-ước-chấm-điểm-a7), `src/indvis/evaluation/segmentation.py`_
+
+**Trả lời ngắn.** Không chấm điểm riêng cho ảnh đó. Dice (độ trùng giữa vùng máy khoanh và vùng lỗi thật) bằng
+`2 × phần trùng / (vùng máy khoanh + vùng thật)`. Ảnh tốt không bị khoanh thì cả hai vùng đều rỗng, thành 0/0.
+
+**Vì sao không cho 1 điểm?** Nghe hợp lý vì máy làm đúng. Nhưng validation có 313 ảnh tốt trong 350 ảnh. Một máy **không bao giờ khoanh
+gì** sẽ được trung bình 313/350 = 0,894, vượt mục tiêu 0,60 dù không tìm được vết nào. Đây lại là bẫy accuracy ở mục 2.1.
+
+**Ví dụ tính tay.** Ảnh 1 có 2 điểm lỗi, máy khoanh 3 điểm và trúng 2: Dice = 2×2/(3+2) = 0,8. Ảnh 2 có 3 điểm lỗi, máy khoanh 1 điểm
+và trúng 1: Dice = 2×1/(1+3) = 0,5. Ảnh 3 là ảnh tốt, máy khoanh nhầm 1 điểm.
+- **Trung bình từng ảnh lỗi:** (0,8 + 0,5) / 2 = 0,65. Ảnh 3 không ảnh hưởng.
+- **Dice gộp:** trúng 3, máy khoanh 5, vùng thật 5, nên 2×3/(5+5) = 0,6. Ảnh 3 kéo điểm xuống.
+
+**Trong dự án.** Nhóm dùng Dice gộp làm điểm chính vì nó phạt khoanh nhầm trên ảnh tốt. Nhưng vết to có nhiều điểm ảnh nên chi phối điểm
+này, vì vậy luôn đọc kèm Dice trung bình từng ảnh lỗi. Thử chấm một máy giả trên mask validation thật: không khoanh gì được 0, khoanh
+đúng hết được 0,9986. Nó không đạt tròn 1 vì mask bị đổi cỡ rồi đưa về.
+
+**Dễ nhầm.** Hai bài báo cùng ghi "Dice 0,7" có thể tính theo hai cách khác nhau, nên phải xem cách gộp trước khi so.
+
+<details><summary>Tự thử: máy khoanh đúng hoàn toàn mọi ảnh lỗi, nhưng khoanh nhầm trên mọi ảnh tốt. Hai loại Dice thay đổi ra sao?</summary>
+
+Dice trung bình từng ảnh lỗi vẫn bằng 1, vì không nhìn ảnh tốt. Dice gộp thấp hơn 1, và tỉ lệ ảnh tốt bị khoanh nhầm là 100%.
+</details>
+
+### Vì sao cần xem hai ngưỡng sát ngưỡng đã chọn?
+
+_2027-01-02 · A7 · [Báo cáo A7](milestones/m3-segmentation-evaluation.md#3-kiểm-chứng)_
+
+Một ngưỡng đạt cả ba tiêu chí có thể đổi kết luận chỉ sau một bước logit. Vì vậy, sau khi chọn ngưỡng trên validation,
+mình chấm thêm hai ngưỡng liền kề. Mỗi dòng cho biết số ảnh lỗi tìm được, số ảnh tốt bị khoanh nhầm và tiêu chí nào trượt.
+Nhìn số đếm giúp giải thích sự thay đổi cụ thể khi điểm Dice hoặc tỷ lệ thay đổi.
+
+Trong ca mô phỏng có một ảnh lỗi và một ảnh tốt, ngưỡng 1,00 khoanh đúng ảnh lỗi và giữ ảnh tốt nguyên vẹn.
+Hạ xuống 0,99 thì một pixel trên ảnh tốt bị khoanh nhầm. Tăng lên 1,01 thì vùng lỗi biến mất. Ca này cho thấy vì sao việc
+đổi ngưỡng có thể làm hai lỗi tăng giảm theo hai hướng khác nhau. Kết quả của U-Net sẽ được đo ở A8.
+
+Validation của dự án có 37 ảnh lỗi. Tìm được 34 ảnh là 91,9%, còn 33 ảnh là 89,2%. Chênh một ảnh đủ để đi qua mốc 90%.
+Nếu A8 gặp trường hợp đó, mình sẽ xem lại ảnh khiến kết luận đổi và ghi số đếm cạnh tỷ lệ. A9 sẽ dùng ngưỡng đã khóa.
+
+<details><summary>Tự thử: từ 15 lên 16 ảnh tốt bị khoanh nhầm trên 313 ảnh tốt thì kết luận đổi thế nào?</summary>
+
+15/313 là 4,79%, đạt mốc 5%. 16/313 là 5,11%, trượt. Đây là lý do cần trình bày cả tử số lẫn mẫu số.
+</details>
+
 ## 6. Tự kiểm tra kiểu phỏng vấn
 
 Trả lời thành tiếng trước, rồi mới mở đáp án.
@@ -581,7 +628,7 @@ là cái bẫy của accuracy ở mục 2.1, nhưng nặng hơn. Vì vậy dùng
 
 Chỉ đánh dấu khi đã review và **giảng lại được**. A1–A4 đã có code và kết quả. A14 đã chốt kết quả với Nghĩa, phần bàn giao
 runner và backbone vào repo còn mở. A5 đã có kết quả test và bài kiểm tra tự động chặn lượt chấm thứ hai, sẵn sàng để review báo cáo.
-A6 đã có code, test và báo cáo, chờ review.
+A6 và A7 đã có code và test, chờ review.
 
 - [ ] Đợt 0: T0.1 · T0.2
 - [ ] Đợt 1: A1 · A2 · A3

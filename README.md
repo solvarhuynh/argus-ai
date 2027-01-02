@@ -39,7 +39,7 @@ Rebuild the figure with `python scripts/visualize_workflow.py`.
 | Samples | 3,335 (2,331 train / 1,004 test), 356 defective |
 | Audit findings | 0 corrupt files, 2 accidental duplicate files, no train/test leakage detected |
 | Splits | fit 1,981 / val 350 / test 1,004 (validation carved from train only) |
-| Tests | 112 passing, synthetic fixtures only |
+| Tests | 148 passing, synthetic fixtures only |
 | Classification | [Baseline experiments](docs/milestones/m2-first-runs.md), [backbone comparison](docs/milestones/m2-backbone-comparison.md), and [one-time test evaluation](docs/milestones/m2-test-evaluation.md) |
 
 Read [`reports/dataset-audit.md`](reports/dataset-audit.md) for the measured numbers and
@@ -133,7 +133,7 @@ argus-ai/
 |---|---|---|
 | M1 | setup, spec, dataset audit, splits | done |
 | M2 | binary PASS/FAIL classification baselines | test evaluation complete, [quality targets below goal](docs/milestones/m2-test-evaluation.md) |
-| M3 | defect segmentation (localization) | [image–mask dataset ready](docs/milestones/m3-segmentation-data.md) (A6), segmentation model pending |
+| M3 | defect segmentation (localization) | [image–mask dataset ready](docs/milestones/m3-segmentation-data.md) (A6), [segmentation metrics](docs/experiment-plan.md#quy-ước-chấm-điểm-a7) (A7), model pending |
 | M4 | document retrieval for QC manuals: BM25, dense, hybrid, reranking | planned |
 | M5 | Vietnamese chatbot on a fine-tuned, self-hosted LLM: citations, tools, reports | planned |
 | M6 | simulated real-time inspection: ONNX, queue, API, database, UI, Telegram bot | planned |

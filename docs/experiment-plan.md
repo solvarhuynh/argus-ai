@@ -93,6 +93,57 @@ ghi số liệu vào `runs/a6/metrics.json` và ảnh đối chiếu vào `runs/
 Ca mất diện tích nhiều nhất sau phép thử xoay còn 17,2% diện tích mask gốc. Vì vậy A6 để xoay tắt mặc định và giữ
 phép thử này làm căn cứ khi chọn augmentation ở A8.
 
+### Quy ước chấm điểm (A7)
+
+Code ở `src/indvis/evaluation/segmentation.py`. Đầu vào là logit đã được `restore_to_original` cắt viền và đưa về cỡ ảnh gốc.
+
+| trường hợp | cách tính |
+|---|---|
+| Điểm chính `dice`, `iou` | gộp pixel của mọi ảnh, kể cả ảnh tốt |
+| `mean_image_dice` | trung bình Dice của từng **ảnh lỗi**, để thấy được vết nhỏ |
+| Ảnh lỗi, model không khoanh gì | Dice của ảnh đó bằng 0 |
+| Ảnh tốt, model không khoanh gì | Dice của ảnh đó không xác định và không được tính là 1 |
+| Ảnh tốt bị khoanh nhầm | làm giảm điểm chính, và tính vào `good_image_false_alarm_rate` |
+| Chọn ngưỡng | quy tắc hai bước bên dưới, chỉ dùng validation |
+| Mức vùng | liên thông 8, lấy cặp vùng có IoU cao nhất trong mỗi ảnh lỗi, đạt khi IoU ≥ 0,1 / 0,3 |
+
+Nếu cho ảnh tốt không bị khoanh 1 điểm rồi lấy trung bình mọi ảnh, một model không khoanh gì sẽ được 313/350 = 0,894 trên
+validation, cao hơn mục tiêu 0,60. Với quy ước trên nó được 0.
+
+**Chọn ngưỡng** (`select_pixel_threshold`, chốt trước A8):
+
+1. Trong các ngưỡng có ≤ 5% ảnh tốt bị khoanh nhầm **và** tìm thấy ≥ 90% ảnh lỗi (IoU ≥ 0,1), lấy ngưỡng có Dice gộp cao nhất.
+2. Nếu không có ngưỡng nào như vậy: giữ mức 5%, lấy ngưỡng tìm thấy nhiều ảnh lỗi nhất, rồi mới xét Dice, và ghi
+   `targets_met: false` kèm điều kiện bị trượt và số ảnh trong `missed_targets`.
+
+Bằng nhau thì lấy ngưỡng cao hơn. Trên validation, mức này là tối đa 15/313 ảnh tốt bị khoanh nhầm và ít nhất 34/37 ảnh lỗi được
+tìm thấy.
+
+`threshold_table` in Dice, số ảnh lỗi tìm được, số ảnh tốt bị khoanh nhầm và lý do trượt ở từng ngưỡng, để người review lần lại được.
+Sau khi chọn ngưỡng trên validation, `threshold_sensitivity` báo thêm hai ngưỡng liền kề trên lưới 0,01 nếu có.
+Mỗi dòng kiểm tra cả ba mục tiêu, gồm Dice gộp ≥ 0,60. `local_passing_interval` là đoạn đạt chứa ngưỡng đã chọn trong
+các điểm vừa kiểm tra, hoặc `null` nếu ngưỡng đã chọn trượt. Bảng này dùng để chẩn đoán, và quy tắc chọn ngưỡng giữ nguyên.
+
+**Theo cỡ vết** (`scores_by_defect_size`). Tính theo **ảnh**, xếp nhóm theo tổng diện tích lỗi của ảnh ở cỡ gốc. Ranh giới là tam phân vị
+của 209 ảnh lỗi tập train (1.487 và 3.711), làm tròn và chốt trước khi có kết quả U-Net. Chỉ để báo cáo, không dùng để chọn ngưỡng.
+
+| nhóm | diện tích (pixel) | ảnh lỗi validation |
+|---|---|---:|
+| nhỏ | dưới 1.500 | 21 |
+| vừa | 1.500 đến 3.699 | 7 |
+| to | từ 3.700 | 9 |
+
+Ngưỡng nằm trên lưới logit từ −16 đến 16, bước 0,01. Pixel cùng khoảng được coi là bằng điểm khi tính ROC-AUC. CI 95% bốc lại
+theo ảnh 1.000 lần với ngưỡng giữ nguyên.
+
+**Mức trần do đổi cỡ.** Mask thật đổi sang canvas rồi đưa về cỡ gốc không còn trùng hoàn toàn, nên model khó vượt mức này. Số đo trên
+246 ảnh lỗi của train và validation, do `scripts/check_segmentation_data.py` sinh ra:
+
+| canvas | Dice gộp | Dice trung bình từng ảnh lỗi |
+|---|---:|---:|
+| 640×256 | 0,998 | 0,997 |
+| 448×160 | 0,991 | 0,981 |
+
 ### Ma trận thí nghiệm
 
 | id | model | mục đích | biến chính |
