@@ -17,11 +17,13 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from indvis.common import resolve_path  # noqa: E402
 from indvis.data.manifest import load_manifest, load_split_ids  # noqa: E402
+from indvis.evaluation.segmentation import evaluate_pixels, logit_histogram  # noqa: E402
 from indvis.vision.segmentation_data import (  # noqa: E402
     DEFAULT_CANVAS,
     MASK_THRESHOLD,
     PairTransform,
     SegmentationDataset,
+    restore_to_original,
 )
 from indvis.vision.transforms import IMAGENET_MEAN, IMAGENET_STD  # noqa: E402
 
@@ -71,6 +73,8 @@ def main(argv: list[str] | None = None) -> int:
     original_defect_pixels = canvas_defect_pixels = 0
     original_regions = lost_regions = 0
     raw_areas, canvas_areas, comparison_areas = [], [], []
+    # A perfect prediction, resized back to the original image, limits the Dice each canvas can reach.
+    round_trips = {"canvas": [], "448x160": []}
     # Keep per-image stress measurements for choosing informative overlay examples.
     rotation_stress = []
 
@@ -94,6 +98,10 @@ def main(argv: list[str] | None = None) -> int:
         lost_regions += count - int(np.count_nonzero(np.unique(np.asarray(resized_regions))))
         comparison = ImageOps.pad(binary, (160, 448), method=Image.Resampling.NEAREST, color=0)
         comparison_areas.append(comparison.histogram()[255])
+        comparison_target = torch.from_numpy(np.array(comparison) / 255.0)[None]
+        for name, perfect in (("canvas", target), ("448x160", comparison_target)):
+            restored = restore_to_original(perfect * 2 - 1, binary.size)
+            round_trips[name].append(logit_histogram(restored, np.asarray(binary) // 255))
         rotated = min(
             binary.rotate(angle, resample=Image.Resampling.NEAREST, fillcolor=0).histogram()[255]
             for angle in (-3, 3)
@@ -120,6 +128,12 @@ def main(argv: list[str] | None = None) -> int:
         "smallest_remaining_defect_px": min((area for area in canvas_areas if area), default=0),
         "canvas_defect_fraction": canvas_defect_pixels / (len(ids) * height * width),
         "smallest_remaining_defect_px_at_448x160": min((area for area in comparison_areas if area), default=0),
+        **{
+            f"dice_ceiling_{name}": {key: scores[key] for key in ("dice", "mean_image_dice")}
+            for name, scores in (
+                (name, evaluate_pixels(np.stack(counts), 0.0, n_boot=0)) for name, counts in round_trips.items()
+            )
+        },
         "lost_defects_at_rotation_plus_minus_3deg": sum(fraction == 0 for fraction, *_ in rotation_stress),
         "minimum_retained_area_fraction_at_rotation_plus_minus_3deg": min(row[0] for row in rotation_stress),
     }

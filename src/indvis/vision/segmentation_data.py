@@ -107,3 +107,16 @@ class SegmentationDataset(ClassificationDataset):
         pixels, _ = load_classification_sample(self.root, record, self.canvas, transform_image)
         assert target is not None
         return pixels, target
+
+
+def restore_to_original(logits: torch.Tensor, original_size: tuple[int, int]) -> np.ndarray:
+    """Undo ``PairTransform`` on a ``(1, H, W)`` output: drop the padding, resize to (width, height)."""
+    if logits.ndim != 3 or logits.shape[0] != 1:
+        raise ValueError(f"expected logits of shape (1, H, W), got {tuple(logits.shape)}")
+    height, width = logits.shape[1:]
+    # ImageOps.pad centres ImageOps.contain, so the same call gives the exact content box.
+    content = ImageOps.contain(Image.new("1", original_size), (width, height)).size
+    left, top = round((width - content[0]) * 0.5), round((height - content[1]) * 0.5)
+    plane = Image.fromarray(logits[0].detach().float().cpu().numpy())
+    plane = plane.crop((left, top, left + content[0], top + content[1]))
+    return np.asarray(plane.resize(original_size, Image.Resampling.BILINEAR))

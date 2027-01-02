@@ -89,7 +89,10 @@ bản checkout mới khi đã có archive, và unit test pass mà không cần d
 
 **T2 — phân vùng.**
 
-* Dice và IoU tại ngưỡng pixel chọn trên validation.
+* Dice và IoU tại ngưỡng pixel chọn trên validation. Mục tiêu ở §6 dùng **Dice gộp**: cộng pixel của mọi ảnh rồi tính một
+  lần, nên khoanh nhầm trên ảnh tốt bị trừ điểm. Dice trung bình từng ảnh lỗi, và kết quả theo nhóm vết nhỏ, vừa, to được báo
+  cáo bên cạnh.
+* Tỉ lệ ảnh tốt bị khoanh nhầm: ảnh có từ một pixel bị khoanh là tính nhầm. Báo cáo cả số ảnh lẫn tỉ lệ.
 * Pixel ROC-AUC, và per-image best Dice (chất lượng định vị không phụ thuộc hiệu chuẩn ngưỡng).
 * Mức vùng: tỉ lệ ảnh lỗi có ít nhất một vùng dự đoán chồng lấn ground truth tại IoU ≥ 0,1 và
   ≥ 0,3 (lỗi *được tìm thấy* so với lỗi *được khoanh đúng*).
@@ -105,7 +108,11 @@ Tạm thời, sẽ được neo lại sau lần chạy baseline đầu tiên ch�
 | T1 test recall tại FPR ≤ 5% | ≥ 0,95 |
 | T2 test Dice | ≥ 0,60 |
 | T2 định vị lỗi (IoU ≥ 0,1) | ≥ 0,90 số ảnh lỗi |
+| T2 ảnh tốt bị khoanh nhầm | ≤ 0,05 số ảnh tốt |
 | Kỹ thuật | audit + split tái lập bằng một lệnh; không "liếc" test set; mọi số báo cáo do script sinh ra |
+
+Mục tiêu T2 thứ ba và cách gộp Dice được hai thành viên chốt ngày 2027-01-01, trước lần train U-Net đầu tiên. Lý do: trên mask
+validation, một model giả khoanh bậy trên mọi ảnh tốt vẫn đạt hai mục tiêu T2 còn lại.
 
 Nếu trượt mục tiêu, kết quả trung thực là một kết quả âm tính có ghi chép kèm phân tích lỗi,
 không phải một mục tiêu bị sửa. Mục tiêu chỉ được phép sửa *trước khi* chạy baseline.
